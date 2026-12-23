@@ -5,6 +5,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>GeoStreet Pro — Juego estilo GeoGuessr</title>
 
+  <!-- ==================== PEGA AQUÍ TU CLAVE DE GOOGLE STREET VIEW ==================== -->
+  <script>
+    window.GEOSTREET_CONFIG = {
+      // Sustituye PEGA_AQUI_TU_CLAVE por tu clave real AIza... (conserva las comillas)
+      GOOGLE_STREET_VIEW_KEY: AIzaSyCy2E1ciKcZwsB71E0QBW8LVS8shdbiSKE,
+      // Cambia a true si quieres ocultar los botones de configuración a tus amigos
+      HIDE_ENGINE_CONFIG: true
+    };
+  </script>
+  <!-- ================================================================================== -->
+
   <!-- Leaflet CSS (mapa interactivo) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
   <!-- MapillaryJS v4 CSS (motor secundario) -->
@@ -813,7 +824,7 @@
         <div>Geo<span>Street</span> <small style="font-size:11px; color:var(--amber);">PRO</small></div>
       </div>
       <div class="nav-actions">
-        <button class="pill" onclick="openModal('modal-engine')" title="Configurar Google Street View / Mapillary">
+        <button id="topbar-engine-pill" class="pill" onclick="openModal('modal-engine')" title="Configurar Google Street View / Mapillary">
           <span id="engine-dot" class="pill-dot"></span>
           <span id="engine-status-text">Modo Demo</span>
         </button>
@@ -840,7 +851,7 @@
             <div style="display:flex; gap:10px; flex-wrap:wrap;">
               <button class="btn btn-primary" onclick="startClassicGame()">🚀 Partida Clásica</button>
               <button class="btn btn-amber" onclick="startDailyChallenge()">📅 Reto Diario</button>
-              <button class="btn btn-blue" onclick="openModal('modal-engine')">🔑 Configurar Street View</button>
+              <button id="hero-engine-btn" class="btn btn-blue" onclick="openModal('modal-engine')">🔑 Configurar Street View</button>
             </div>
           </div>
 
@@ -1160,7 +1171,7 @@
       <!-- Panel Google Street View -->
       <div id="eng-panel-gsv">
         <div class="field" style="margin-bottom:10px;">
-          <label>Google Maps API Key (guardada solo en tu navegador)</label>
+          <label>Google Maps API Key (opcional si ya hay una integrada)</label>
           <input id="gsv-key-input" class="input mono" placeholder="AIzaSy..." />
         </div>
         <div style="display:flex; gap:8px; margin-bottom:8px;">
@@ -1428,30 +1439,50 @@
     };
 
     // ==================== ESTADO DE MOTOR (GOOGLE SV / MAPILLARY / DEMO) ====================
+    const GEO_CFG = window.GEOSTREET_CONFIG || {};
+    const DEFAULT_GSV_API_KEY = String(GEO_CFG.GOOGLE_STREET_VIEW_KEY || '').trim();
+    const HIDE_ENGINE_CONFIG = Boolean(GEO_CFG.HIDE_ENGINE_CONFIG);
+    const hasDefaultGsvKey = DEFAULT_GSV_API_KEY.startsWith('AIza');
+
     let enginePref = 'demo';
     let gsvApiKey = '';
     let mlyToken = '';
     let gsvShowRoadLabels = true;
     let gsvAddressControl = false;
     try {
-      gsvApiKey = localStorage.getItem('geostreet_gsv_key') || '';
-      mlyToken = localStorage.getItem('geostreet_mly_token') || '';
-      enginePref = localStorage.getItem('geostreet_engine_pref') || (gsvApiKey ? 'gsv' : (mlyToken ? 'mly' : 'demo'));
+      const savedGsvKey = localStorage.getItem('geostreet_gsv_key') || '';
+      const savedMlyToken = localStorage.getItem('geostreet_mly_token') || '';
+      const savedPref = localStorage.getItem('geostreet_engine_pref') || '';
+
+      mlyToken = savedMlyToken;
+      if (hasDefaultGsvKey) {
+        gsvApiKey = HIDE_ENGINE_CONFIG ? DEFAULT_GSV_API_KEY : (savedGsvKey || DEFAULT_GSV_API_KEY);
+        enginePref = HIDE_ENGINE_CONFIG ? 'gsv' : ((savedPref === 'mly' && savedMlyToken) ? 'mly' : 'gsv');
+      } else {
+        gsvApiKey = savedGsvKey;
+        enginePref = savedPref || (gsvApiKey ? 'gsv' : (mlyToken ? 'mly' : 'demo'));
+      }
+
       const savedRoad = localStorage.getItem('geostreet_gsv_roadlabels');
       if (savedRoad !== null) gsvShowRoadLabels = savedRoad === 'true';
       const savedAddr = localStorage.getItem('geostreet_gsv_address');
       if (savedAddr !== null) gsvAddressControl = savedAddr === 'true';
-    } catch (e) {}
+    } catch (e) {
+      if (hasDefaultGsvKey) {
+        gsvApiKey = DEFAULT_GSV_API_KEY;
+        enginePref = 'gsv';
+      }
+    }
 
     // Google Street View: Instancia ÚNICA persistente (0 € optimizado)
     let gsvSdkLoaded = false;
+    let loadedGsvKey = '';
     let gsvPanorama = null;
     let gsvService = null;
     let gsvInstancesCreated = 0;
 
     // MapillaryJS v4
     let mlyViewer = null;
-    let mlyPinchStartDist = 0, mlyPinchStartZoom = 0;
 
     // Estado usuario, grupos y creador
     let selectedMapId = 'world';
@@ -1483,7 +1514,30 @@
       setTimeout(() => el.remove(), 3200);
     }
 
+    function applyEngineConfigVisibility() {
+      const hide = HIDE_ENGINE_CONFIG && hasDefaultGsvKey;
+      document.getElementById('hero-engine-btn')?.classList.toggle('hidden', hide);
+      document.getElementById('topbar-engine-pill')?.classList.toggle('hidden', hide);
+    }
+
+    function updateEngineBadge() {
+      const dot = document.getElementById('engine-dot');
+      const txt = document.getElementById('engine-status-text');
+      if (!dot || !txt) return;
+      dot.className = 'pill-dot';
+      if (enginePref === 'gsv' && gsvApiKey) {
+        dot.classList.add('gsv');
+        txt.textContent = 'Google SV';
+      } else if (enginePref === 'mly' && mlyToken) {
+        dot.classList.add('mly');
+        txt.textContent = 'Mapillary 360°';
+      } else {
+        txt.textContent = 'Modo Demo';
+      }
+    }
+
     window.openModal = (id) => {
+      if (id === 'modal-engine' && HIDE_ENGINE_CONFIG && hasDefaultGsvKey) return;
       SFX.click();
       document.getElementById(id).classList.add('open');
       if (id === 'modal-engine') syncEngineModalUI();
@@ -1547,7 +1601,7 @@
     // ==================== CONFIGURACIÓN GOOGLE STREET VIEW & MAPILLARY ====================
     function loadGoogleMapsSdk(apiKey) {
       return new Promise((resolve, reject) => {
-        if (window.google && window.google.maps && gsvSdkLoaded) return resolve();
+        if (window.google && window.google.maps && gsvSdkLoaded && loadedGsvKey === apiKey) return resolve();
         const existing = document.getElementById('gsv-sdk-script');
         if (existing) existing.remove();
         window._gsvAuthFail = false;
@@ -1560,9 +1614,11 @@
         script.onload = () => {
           setTimeout(() => {
             if (window._gsvAuthFail || !window.google || !window.google.maps) {
-              reject(new Error('Clave rechazada. Verifica Maps JavaScript API y facturación en Google Cloud.'));
+              gsvSdkLoaded = false;
+              reject(new Error('Clave rechazada. Verifica Maps JavaScript API, restricciones de dominio y facturación en Google Cloud.'));
             } else {
               gsvSdkLoaded = true;
+              loadedGsvKey = apiKey;
               gsvService = new google.maps.StreetViewService();
               resolve();
             }
@@ -1646,12 +1702,47 @@
         document.getElementById(`eng-opt-${k}`).classList.toggle('active', enginePref === k);
         document.getElementById(`eng-panel-${k}`).classList.toggle('hidden', enginePref !== k);
       });
-      document.getElementById('gsv-key-input').value = gsvApiKey;
+      const usingDefault = hasDefaultGsvKey && gsvApiKey === DEFAULT_GSV_API_KEY;
+      const gsvInput = document.getElementById('gsv-key-input');
+      const gsvMsg = document.getElementById('gsv-key-msg');
+      gsvInput.value = usingDefault ? '' : gsvApiKey;
+      gsvInput.placeholder = hasDefaultGsvKey ? 'Clave integrada activa (opcional: pega otra AIza...)' : 'AIzaSy...';
+      if (usingDefault) {
+        gsvMsg.innerHTML = '<span class="text-emerald">✅ Clave integrada activa para todos los jugadores.</span>';
+      }
       document.getElementById('mly-token-input').value = mlyToken;
       document.getElementById('gsv-opt-roadlabels').checked = gsvShowRoadLabels;
       document.getElementById('gsv-opt-address').checked = gsvAddressControl;
       document.getElementById('gsv-instance-counter').textContent = String(gsvInstancesCreated);
     }
+
+    window.testAndSaveGsvKey = async () => {
+      const inp = document.getElementById('gsv-key-input');
+      const msg = document.getElementById('gsv-key-msg');
+      const val = inp.value.trim() || (hasDefaultGsvKey ? DEFAULT_GSV_API_KEY : '');
+      if (!val || !val.startsWith('AIza')) {
+        msg.innerHTML = '<span class="text-rose">La clave debe empezar por AIza...</span>';
+        return;
+      }
+      msg.innerHTML = '<span class="muted">Probando conexión con Google Street View...</span>';
+      try {
+        await loadGoogleMapsSdk(val);
+        await getOutdoorPanorama(43.3183, -1.9812, 5000);
+        gsvApiKey = val;
+        enginePref = 'gsv';
+        try {
+          if (val !== DEFAULT_GSV_API_KEY) localStorage.setItem('geostreet_gsv_key', val);
+          else localStorage.removeItem('geostreet_gsv_key');
+          localStorage.setItem('geostreet_engine_pref', 'gsv');
+        } catch (e) {}
+        updateEngineBadge();
+        syncEngineModalUI();
+        msg.innerHTML = '<span class="text-emerald">✅ Clave válida y Google Street View conectado.</span>';
+        showToast('Google Street View activado');
+      } catch (e) {
+        msg.innerHTML = `<span class="text-rose">❌ ${e.message || 'No se pudo validar la clave.'}</span>`;
+      }
+    };
 
     window.updateGsvDisplayOptions = () => {
       SFX.click();
@@ -1671,10 +1762,15 @@
     };
 
     window.clearGsvKey = () => {
-      gsvApiKey = '';
       try { localStorage.removeItem('geostreet_gsv_key'); } catch (e) {}
       document.getElementById('gsv-key-input').value = '';
-      document.getElementById('gsv-key-msg').textContent = 'Clave eliminada.';
+      if (hasDefaultGsvKey) {
+        gsvApiKey = DEFAULT_GSV_API_KEY;
+        document.getElementById('gsv-key-msg').innerHTML = '<span class="muted">Clave personalizada borrada; se sigue usando la integrada del juego.</span>';
+      } else {
+        gsvApiKey = '';
+        document.getElementById('gsv-key-msg').textContent = 'Clave eliminada.';
+      }
       updateEngineBadge();
     };
 
@@ -2398,6 +2494,7 @@
     });
 
     // ==================== ARRANQUE ====================
+    applyEngineConfigVisibility();
     renderMapsGrid();
     updateEngineBadge();
     renderProfile();
