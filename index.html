@@ -1788,7 +1788,7 @@
       return gsvPanorama;
     }
 
-    function querySinglePano(lat, lng, radius, preference) {
+function querySinglePano(lat, lng, radius, preference) {
       return new Promise((resolve) => {
         if (!gsvService) gsvService = new google.maps.StreetViewService();
         gsvService.getPanorama({
@@ -1798,9 +1798,9 @@
           source: google.maps.StreetViewSource.OUTDOOR
         }, (data, status) => {
           if (status === 'OK' && data && data.location && data.location.pano) {
-            resolve(data);
+            resolve({ data, status });
           } else {
-            resolve(null);
+            resolve({ data: null, status });
           }
         });
       });
@@ -1808,19 +1808,19 @@
 
     async function getOutdoorPanorama(lat, lng, radius = 15000) {
       const attempts = [
-        [0, 0, Math.min(radius, 1500), google.maps.StreetViewPreference.NEAREST],
-        [0.004, 0.004, Math.min(radius, 2000), google.maps.StreetViewPreference.NEAREST],
-        [-0.004, 0.004, Math.min(radius, 2000), google.maps.StreetViewPreference.NEAREST],
-        [0.004, -0.004, Math.min(radius, 2500), google.maps.StreetViewPreference.BEST],
-        [-0.004, -0.004, Math.min(radius, 3500), google.maps.StreetViewPreference.BEST],
-        [0.012, 0, Math.min(radius, 8000), google.maps.StreetViewPreference.BEST],
-        [0, 0.012, radius, google.maps.StreetViewPreference.BEST]
+        [0, 0, Math.min(radius, 3000), google.maps.StreetViewPreference.NEAREST],
+        [0.006, 0.006, Math.min(radius, 6000), google.maps.StreetViewPreference.BEST],
+        [-0.006, -0.006, radius, google.maps.StreetViewPreference.BEST]
       ];
       let fallbackMove = null;
-      let fallbackOfficial = null;
 
       for (const [dLat, dLng, rad, pref] of attempts) {
-        const data = await querySinglePano(lat + dLat, lng + dLng, rad, pref);
+        let res = await querySinglePano(lat + dLat, lng + dLng, rad, pref);
+        if (res.status === 'OVER_QUERY_LIMIT') {
+          await new Promise(ok => setTimeout(ok, 450));
+          res = await querySinglePano(lat + dLat, lng + dLng, rad, pref);
+        }
+        const data = res.data;
         if (!data) continue;
 
         const panoId = data.location.pano || '';
@@ -1834,22 +1834,11 @@
           lng: data.location.latLng.lng()
         };
 
-        // Ideal: calle oficial de Google con movimiento en varias direcciones
-        if (isOfficialId && isGoogle && linksCount >= 2) {
-          return result;
-        }
-        // Respaldo 1: calle oficial con al menos 1 dirección de movimiento
-        if (!fallbackMove && isOfficialId && linksCount >= 1) {
-          fallbackMove = result;
-        }
-        // Respaldo 2: cualquier panorama oficial exterior
-        if (!fallbackOfficial && isOfficialId) {
-          fallbackOfficial = result;
-        }
+        if (isOfficialId && isGoogle && linksCount >= 2) return result;
+        if (!fallbackMove && isOfficialId && linksCount >= 1) fallbackMove = result;
       }
 
       if (fallbackMove) return fallbackMove;
-      if (fallbackOfficial) return fallbackOfficial;
       throw new Error('ZERO_STREET_RESULTS');
     }
 
@@ -2107,23 +2096,43 @@
       if (gsvApiKey.startsWith('AIza')) {
         try {
           await loadGoogleMapsSdk(gsvApiKey);
+          const backups = pickLocations(
+            activeGame.mapId || 'world',
+            4,
+            activeGame.seed ? `${activeGame.seed}-BACKUP-${activeGame.roundIdx}` : null
+          );
+          const candidates = [r, ...backups];
           let found = null;
-          const probes = [
-            [r.targetLat, r.targetLng, 6000],
-            [r.targetLat, r.targetLng, 20000],
-            [r.lat, r.lng, 10000],
-            [r.lat, r.lng, 45000]
-          ];
-          for (const [pLat, pLng, rad] of probes) {
-            try { found = await getOutdoorPanorama(pLat, pLng, rad); break; } catch (e) {}
+          let chosen = r;
+
+          for (const cand of candidates) {
+            const probes = [
+              [cand.targetLat, cand.targetLng, 8000],
+              [cand.lat, cand.lng, 25000]
+            ];
+            for (const [pLat, pLng, rad] of probes) {
+              try { found = await getOutdoorPanorama(pLat, pLng, rad); break; } catch (e) {}
+            }
+            if (found) { chosen = cand; break; }
           }
+
           if (found) {
+            if (chosen !== r) {
+              Object.assign(r, {
+                name: chosen.name,
+                country: chosen.country,
+                lat: chosen.lat,
+                lng: chosen.lng,
+                targetLat: chosen.targetLat,
+                targetLng: chosen.targetLng,
+                initHeading: chosen.initHeading
+              });
+            }
             r.actualLat = found.lat;
             r.actualLng = found.lng;
             r.initialPanoId = found.panoId;
             r.engine = 'gsv';
 
-            // Mostrar el contenedor ANTES de inicializar/actualizar para evitar pantalla negra
             document.getElementById('demo-viewer').classList.add('hidden');
             document.getElementById('gsv-container').classList.remove('hidden');
 
@@ -2153,7 +2162,10 @@
         document.getElementById('gsv-container').classList.add('hidden');
         document.getElementById('demo-viewer').classList.remove('hidden');
         demoPanX = 0; demoPanY = 0; demoZoom = 1.0;
-        document.getElementById('demo-image').src = 'https://placehold.co/1600x900/131B2E/10B981?text=Configura+tu+clave+de+Google+Street+View';
+        const msg = gsvApiKey.startsWith('AIza')
+          ? 'Sin+cobertura+Street+View+en+esta+zona'
+          : 'Configura+tu+clave+de+Google+Street+View';
+        document.getElementById('demo-image').src = `https://placehold.co/1600x900/131B2E/10B981?text=${msg}`;
         applyDemoTransform(false);
       }
 
