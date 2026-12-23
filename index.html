@@ -623,9 +623,10 @@
       <div id="map-drawer-panel">
         <div class="map-drawer-header">
           <div class="layer-group">
-            <button id="layer-osm" class="layer-btn active" onclick="setMapLayer('osm')">Estándar</button>
+            <button id="layer-osm" class="layer-btn active" onclick="setMapLayer('osm')">Mapa (ES)</button>
             <button id="layer-sat" class="layer-btn" onclick="setMapLayer('sat')">Satélite</button>
-            <button id="layer-dark" class="layer-btn" onclick="setMapLayer('dark')">Oscuro</button>
+            <button id="layer-dark" class="layer-btn" onclick="setMapLayer('dark')">Relieve</button>
+            <button class="layer-btn" onclick="resetGuessMapView()" title="Centrar mapa">🌍 Centrar</button>
           </div>
           <button class="btn btn-sm btn-danger" onclick="closeMapDrawer()">✕ Cerrar mapa</button>
         </div>
@@ -1752,7 +1753,7 @@
         };
         const script = document.createElement('script');
         script.id = 'gsv-sdk-script';
-        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&callback=__gsvInit`;
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&language=es&region=ES&callback=__gsvInit`;
         script.async = true;
         script.onerror = () => reject(new Error('No se pudo cargar Google Maps'));
         document.head.appendChild(script);
