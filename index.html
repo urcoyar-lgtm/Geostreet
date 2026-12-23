@@ -2474,7 +2474,79 @@
       return activeGame.roundIdx >= activeGame.rounds.length - 1;
     }
 
+    let gsvResultMap = null, gsvResultOverlays = [];
+    let gsvSummaryMap = null, gsvSummaryOverlays = [];
+
+    function clearGsvOverlays(list) {
+      while (list.length) {
+        const item = list.pop();
+        if (item && typeof item.setMap === 'function') item.setMap(null);
+      }
+    }
+
     function renderResultMap(r, guess) {
+      if (window.google && window.google.maps) {
+        if (!gsvResultMap) {
+          const el = document.getElementById('result-map');
+          el.innerHTML = '';
+          gsvResultMap = new google.maps.Map(el, {
+            center: { lat: r.actualLat, lng: r.actualLng },
+            zoom: 5,
+            minZoom: 2,
+            mapTypeId: 'roadmap',
+            disableDefaultUI: true,
+            zoomControl: true,
+            mapTypeControl: true,
+            gestureHandling: 'greedy'
+          });
+        }
+        clearGsvOverlays(gsvResultOverlays);
+
+        const actualPos = { lat: r.actualLat, lng: r.actualLng };
+        gsvResultOverlays.push(new google.maps.Marker({
+          position: actualPos,
+          map: gsvResultMap,
+          title: r.name,
+          icon: {
+            path: google.maps.SymbolPath.CIRCLE,
+            scale: 9,
+            fillColor: '#10B981',
+            fillOpacity: 1,
+            strokeColor: '#ffffff',
+            strokeWeight: 2.5
+          }
+        }));
+
+        const bounds = new google.maps.LatLngBounds();
+        bounds.extend(actualPos);
+
+        if (guess) {
+          const guessPos = { lat: guess.lat, lng: guess.lng };
+          gsvResultOverlays.push(new google.maps.Marker({
+            position: guessPos,
+            map: gsvResultMap,
+            title: 'Tu respuesta'
+          }));
+          gsvResultOverlays.push(new google.maps.Polyline({
+            path: [guessPos, actualPos],
+            strokeOpacity: 0,
+            strokeColor: '#F59E0B',
+            icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, scale: 3 }, offset: '0', repeat: '14px' }],
+            map: gsvResultMap
+          }));
+          bounds.extend(guessPos);
+        }
+
+        const fitView = () => {
+          google.maps.event.trigger(gsvResultMap, 'resize');
+          if (guess) gsvResultMap.fitBounds(bounds, 55);
+          else { gsvResultMap.setCenter(actualPos); gsvResultMap.setZoom(5); }
+        };
+        fitView();
+        setTimeout(fitView, 180);
+        return;
+      }
+
       if (typeof L === 'undefined') return;
       if (resultMap) { resultMap.remove(); resultMap = null; }
       resultMap = L.map('result-map', { attributionControl: false });
@@ -2488,6 +2560,87 @@
       setTimeout(() => resultMap && resultMap.invalidateSize(), 150);
     }
 
+    function renderSummaryMap(history) {
+      if (window.google && window.google.maps) {
+        if (!gsvSummaryMap) {
+          const el = document.getElementById('summary-map');
+          el.innerHTML = '';
+          gsvSummaryMap = new google.maps.Map(el, {
+            center: { lat: 20, lng: 0 },
+            zoom: 2,
+            minZoom: 2,
+            mapTypeId: 'roadmap',
+            disableDefaultUI: true,
+            zoomControl: true,
+            mapTypeControl: true,
+            gestureHandling: 'greedy'
+          });
+        }
+        clearGsvOverlays(gsvSummaryOverlays);
+
+        const bounds = new google.maps.LatLngBounds();
+        let hasPts = false;
+        history.forEach((h, i) => {
+          const actualPos = { lat: h.actual[0], lng: h.actual[1] };
+          hasPts = true;
+          bounds.extend(actualPos);
+          gsvSummaryOverlays.push(new google.maps.Marker({
+            position: actualPos,
+            map: gsvSummaryMap,
+            title: `R${i + 1}: ${h.name}`,
+            icon: {
+              path: google.maps.SymbolPath.CIRCLE,
+              scale: 8,
+              fillColor: '#10B981',
+              fillOpacity: 1,
+              strokeColor: '#ffffff',
+              strokeWeight: 2
+            }
+          }));
+          if (h.guess) {
+            const guessPos = { lat: h.guess[0], lng: h.guess[1] };
+            bounds.extend(guessPos);
+            gsvSummaryOverlays.push(new google.maps.Marker({
+              position: guessPos,
+              map: gsvSummaryMap,
+              title: `Tu respuesta R${i + 1}`
+            }));
+            gsvSummaryOverlays.push(new google.maps.Polyline({
+              path: [guessPos, actualPos],
+              strokeOpacity: 0,
+              strokeColor: '#F59E0B',
+              icons: [{ icon: { path: 'M 0,-1 0,1', strokeOpacity: 1, scale: 2.5 }, offset: '0', repeat: '12px' }],
+              map: gsvSummaryMap
+            }));
+          }
+        });
+
+        const fitView = () => {
+          google.maps.event.trigger(gsvSummaryMap, 'resize');
+          if (hasPts) gsvSummaryMap.fitBounds(bounds, 45);
+        };
+        fitView();
+        setTimeout(fitView, 180);
+        return;
+      }
+
+      if (typeof L === 'undefined') return;
+      if (summaryMap) { summaryMap.remove(); summaryMap = null; }
+      summaryMap = L.map('summary-map', { attributionControl: false }).setView([20, 0], 2);
+      L.tileLayer(TILE_LAYERS.osm, { maxZoom: 19 }).addTo(summaryMap);
+      const ptsAll = [];
+      history.forEach(h => {
+        ptsAll.push(h.actual);
+        L.circleMarker(h.actual, { radius: 7, color: '#fff', weight: 2, fillColor: '#10B981', fillOpacity: 1 }).addTo(summaryMap);
+        if (h.guess) {
+          ptsAll.push(h.guess);
+          L.marker(h.guess).addTo(summaryMap);
+          L.polyline([h.guess, h.actual], { color: '#F59E0B', weight: 2.5, dashArray: '5, 7' }).addTo(summaryMap);
+        }
+      });
+      if (ptsAll.length) summaryMap.fitBounds(ptsAll, { padding: [35, 35] });
+      setTimeout(() => summaryMap && summaryMap.invalidateSize(), 150);
+    }
     window.nextRound = () => {
       if (!activeGame) return;
       document.getElementById('round-result-overlay').classList.add('hidden');
@@ -2579,23 +2732,7 @@
         </div>
       `).join('');
 
-      if (typeof L !== 'undefined') {
-        if (summaryMap) { summaryMap.remove(); summaryMap = null; }
-        summaryMap = L.map('summary-map', { attributionControl: false }).setView([20, 0], 2);
-        L.tileLayer(TILE_LAYERS.osm, { maxZoom: 19 }).addTo(summaryMap);
-        const ptsAll = [];
-        activeGame.history.forEach(h => {
-          ptsAll.push(h.actual);
-          L.circleMarker(h.actual, { radius: 7, color: '#fff', weight: 2, fillColor: '#10B981', fillOpacity: 1 }).addTo(summaryMap);
-          if (h.guess) {
-            ptsAll.push(h.guess);
-            L.marker(h.guess).addTo(summaryMap);
-            L.polyline([h.guess, h.actual], { color: '#F59E0B', weight: 2.5, dashArray: '5, 7' }).addTo(summaryMap);
-          }
-        });
-        if (ptsAll.length) summaryMap.fitBounds(ptsAll, { padding: [35, 35] });
-        setTimeout(() => summaryMap && summaryMap.invalidateSize(), 150);
-      }
+      renderSummaryMap(activeGame.history);
     }
 
     function copyTextSafe(text, toastMsg) {
