@@ -195,7 +195,7 @@
     /* ==================== FULLSCREEN GAME VIEW ==================== */
     #screen-game { position: fixed; inset: 0; width: 100vw; height: 100dvh; background: #000; z-index: 100; overflow: hidden; }
     #street-viewport { position: relative; width: 100%; height: 100%; overflow: hidden; background: #050811; }
-    #gsv-container, #demo-viewer { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #gsv-container, #demo-viewer { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 100dvh; }
     #demo-viewer { touch-action: none; user-select: none; -webkit-user-select: none; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: grab; background: radial-gradient(circle, #18223A, #050811); }
     #demo-viewer:active { cursor: grabbing; }
     #demo-image { width: 135vw; height: 115dvh; object-fit: cover; pointer-events: none; user-select: none; will-change: transform; transform-origin: center center; }
@@ -241,7 +241,7 @@
     #map-drawer-panel { width: 92vw; height: 86dvh; max-width: 1180px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
     @media (min-width: 768px) { #map-drawer-panel { width: 85vw; height: 85dvh; } }
     .map-drawer-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; background: var(--bg); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
-    .layer-group { display: flex; gap: 6px; }
+    .layer-group { display: flex; gap: 6px; flex-wrap: wrap; }
     .layer-btn { padding: 6px 11px; border-radius: 9px; font-size: 12px; font-weight: 700; background: var(--card); color: var(--text-muted); border: 1px solid var(--border); }
     .layer-btn.active { background: var(--emerald); color: #03150F; border-color: var(--emerald); font-weight: 800; }
     #guess-map { flex: 1; width: 100%; min-height: 220px; background: #0F172A; }
@@ -274,8 +274,6 @@
     .text-blue { color: var(--blue); }
     .text-amber { color: var(--amber); }
     .text-rose { color: var(--rose); }
-    .hide-sm { display: inline; }
-    @media (max-width: 600px) { .hide-sm { display: none; } }
   </style>
 </head>
 <body>
@@ -318,7 +316,6 @@
       <!-- TAB: JUGAR -->
       <section id="tab-play">
         <div class="hero">
-          <!-- Tarjeta Oficial Reto Diario -->
           <div class="card card-highlight">
             <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
               <span class="pill pill-official">🏆 OFICIAL · CLASIFICATORIO</span>
@@ -333,7 +330,6 @@
             <div id="home-daily-status" class="muted" style="font-size:12px; margin-top:10px;"></div>
           </div>
 
-          <!-- Tarjeta Modo Libre Ilimitado -->
           <div class="card">
             <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
               <span style="font-weight:800; font-size:15px;">🎮 Modo Libre Ilimitado</span>
@@ -673,7 +669,6 @@
   </div>
 
   <!-- ==================== MODALES ==================== -->
-  <!-- Modal Login Google / Cuenta -->
   <div id="modal-auth" class="modal" onclick="if(event.target===this) closeModal('modal-auth')">
     <div class="modal-box">
       <div class="modal-header">
@@ -714,7 +709,6 @@
     </div>
   </div>
 
-  <!-- Modal Reto Diario sin Login -->
   <div id="modal-daily-auth" class="modal" onclick="if(event.target===this) closeModal('modal-daily-auth')">
     <div class="modal-box">
       <div class="modal-header">
@@ -729,7 +723,6 @@
     </div>
   </div>
 
-  <!-- Modal Duelos 1v1 -->
   <div id="modal-duel" class="modal" onclick="if(event.target===this) closeModal('modal-duel')">
     <div class="modal-box">
       <div class="modal-header">
@@ -745,7 +738,6 @@
     </div>
   </div>
 
-  <!-- Modal Pass & Play -->
   <div id="modal-passplay" class="modal" onclick="if(event.target===this) closeModal('modal-passplay')">
     <div class="modal-box">
       <div class="modal-header">
@@ -758,7 +750,6 @@
     </div>
   </div>
 
-  <!-- Modal Motor (solo visible si HIDE_ENGINE_CONFIG es false) -->
   <div id="modal-engine" class="modal" onclick="if(event.target===this) closeModal('modal-engine')">
     <div class="modal-box">
       <div class="modal-header">
@@ -773,7 +764,6 @@
     </div>
   </div>
 
-  <!-- Modal Atajos -->
   <div id="modal-help" class="modal" onclick="if(event.target===this) closeModal('modal-help')">
     <div class="modal-box">
       <div class="modal-header">
@@ -788,7 +778,6 @@
     </div>
   </div>
 
-  <!-- Modal Salir -->
   <div id="modal-exit" class="modal" onclick="if(event.target===this) closeModal('modal-exit')">
     <div class="modal-box">
       <div class="modal-header">
@@ -819,7 +808,6 @@
     const hasDefaultGsvKey = DEFAULT_GSV_KEY.startsWith('AIza');
     let gsvApiKey = hasDefaultGsvKey ? DEFAULT_GSV_KEY : (localStorage.getItem('geostreet_gsv_key') || '');
 
-    // Firebase init
     let auth = null, db = null, currentUser = null;
     try {
       if (CFG.FIREBASE_CONFIG && CFG.FIREBASE_CONFIG.apiKey) {
@@ -830,7 +818,6 @@
     } catch (e) { console.error('Firebase init error:', e); }
 
     // ==================== 190 ZONAS CON COBERTURA STREET VIEW REAL ====================
-    // Formato: [Nombre, PaísISO, lat, lng, dispersiónGrados, regiones]
     const RAW_LOCATIONS = [
       // País Vasco y Pirineos (18)
       ['San Sebastián, España','ES',43.3183,-1.9812,0.035,['europe','spain','basque']],
@@ -953,7 +940,7 @@
       ['Estambul, Turquía','TR',41.0082,28.9784,0.09,['europe','asia']],
       ['Ankara, Turquía','TR',39.9334,32.8597,0.08,['asia','capitals']],
 
-      // América (44)
+      // América (48)
       ['Nueva York, EE. UU.','US',40.7128,-74.0060,0.10,['americas']],
       ['San Francisco, EE. UU.','US',37.7749,-122.4194,0.07,['americas']],
       ['Los Ángeles, EE. UU.','US',34.0522,-118.2437,0.12,['americas']],
@@ -1003,7 +990,7 @@
       ['Ciudad de Panamá, Panamá','PA',8.9824,-79.5199,0.05,['americas','capitals']],
       ['San Juan, Puerto Rico','PR',18.4655,-66.1057,0.045,['americas']],
 
-      // Asia y Oceanía (32)
+      // Asia y Oceanía (37)
       ['Tokio, Japón','JP',35.6762,139.6503,0.11,['asia','capitals']],
       ['Kioto, Japón','JP',35.0116,135.7681,0.06,['asia']],
       ['Osaka, Japón','JP',34.6937,135.5023,0.07,['asia']],
@@ -1112,12 +1099,13 @@
 
     // ==================== ESTADO GLOBAL ====================
     let gsvSdkLoaded = false, gsvPanorama = null, gsvService = null;
+    let lastValidStreetPanoId = '', isRevertingPano = false;
     let selectedMapId = 'world';
     let userProfile = loadLocalProfile();
     let todayOfficialScore = null;
     let myGroups = [];
     let activeGroupCode = null;
-    let activeGroupBoard = 'today'; // 'today' | 'league'
+    let activeGroupBoard = 'today';
     let unsubGroupScores = null, unsubGroupChat = null;
     let cachedGroupScores = [];
     let pendingInviteCode = new URLSearchParams(window.location.search).get('grupo')?.trim().toUpperCase() || '';
@@ -1130,8 +1118,7 @@
     let currentTileLayer = null, guessMarker = null, guessCoords = null;
     let mapDrawerOpen = false, roundTimerId = null, timeLeft = 0;
 
-    // Demo fallback zoom
-    let demoPanX = 0, demoPanY = 0, demoZoom = 1.0, isDragging = false, lastX = 0, lastY = 0, zoomPillTimer = null;
+    let demoPanX = 0, demoPanY = 0, demoZoom = 1.0, zoomPillTimer = null;
 
     function loadLocalProfile() {
       try {
@@ -1326,7 +1313,6 @@
       if (!val) return showToast('Escribe un apodo');
       userProfile.name = val;
       await saveUserToFirestore();
-      // Actualizar nombre en info de miembros de sus grupos
       if (db && currentUser) {
         for (const code of (userProfile.groups || [])) {
           try {
@@ -1440,7 +1426,7 @@
         const userPlayed = !!todayOfficialScore;
         note.textContent = userPlayed
           ? '✅ Ya jugaste hoy: puedes ver la clasificación completa.'
-          : '🙈 Antispoiler activo: los detalles de ubicaciones permanecen ocultos hasta que completes tu intento de hoy.';
+          : '🙈 Antispoiler activo: los detalles permanecen ocultos hasta que completes tu intento de hoy.';
         renderScoreRows(box, rows, userPlayed);
       } catch (e) {
         box.innerHTML = '<div class="muted" style="font-size:13px;">No se pudo cargar la clasificación (comprueba las reglas de Firestore).</div>';
@@ -1574,7 +1560,6 @@
         refreshGroupsUI();
         if (autoOpenTab) {
           switchTab('groups', document.getElementById('tab-btn-groups'));
-          // Limpiar ?grupo= de la barra de direcciones
           try { history.replaceState({}, '', window.location.pathname); } catch (e) {}
         }
         openGroupDetail(code);
@@ -1659,7 +1644,6 @@
         return;
       }
 
-      // Liga Acumulada: total puntos, media, días y victorias diarias
       const byDay = {};
       const byUser = {};
       cachedGroupScores.forEach(s => {
@@ -1731,7 +1715,7 @@
       } catch (e) { showToast('No se pudo enviar el mensaje'); }
     };
 
-    // ==================== GOOGLE STREET VIEW (INSTANCIA ÚNICA 0 €) ====================
+    // ==================== GOOGLE STREET VIEW (SOLO CALLES, SIN INTERIORES, SIN NOMBRES) ====================
     function loadGoogleMapsSdk(apiKey) {
       return new Promise((resolve, reject) => {
         if (window.google && window.google.maps && gsvSdkLoaded) return resolve();
@@ -1760,16 +1744,10 @@
       });
     }
 
-let lastValidStreetPanoId = '';
-    let isRevertingPano = false;
-
     function ensureSingleGsvPanorama(moveMode) {
-      if (activeGame?.currentRound?.initialPanoId) {
-        lastValidStreetPanoId = activeGame.currentRound.initialPanoId;
-      }
       const opts = {
-        addressControl: false, // Nunca revelar país/ciudad arriba
-        showRoadLabelsshowRoadLabels: false, // Oculta los nombres de calles flotantes sobre las flechas
+        addressControl: false,  // Sin dirección ni país arriba
+        showRoadLabels: false,  // Sin nombres de calles flotantes sobre las flechas
         panControl: false,
         zoomControl: false,
         fullscreenControl: false,
@@ -1791,13 +1769,13 @@ let lastValidStreetPanoId = '';
           if (isRevertingPano) return;
           const currentPano = gsvPanorama.getPano();
           if (!currentPano) return;
-          // Bloquea entrar en edificios/locales (Business View) y fotoesferas de usuarios (IDs CAoS... > 26 caracteres)
+          // Bloquea entrar en edificios/locales y fotoesferas de usuarios (IDs largos / CAoS...)
           if (currentPano.length > 26 || currentPano.startsWith('CAoS')) {
             if (lastValidStreetPanoId && lastValidStreetPanoId !== currentPano) {
               isRevertingPano = true;
               gsvPanorama.setPano(lastValidStreetPanoId);
               showToast('🚫 Solo exteriores: no se puede entrar en edificios');
-              setTimeout(() => { isRevertingPano = false; }, 250);
+              setTimeout(() => { isRevertingPano = false; }, 300);
             }
             return;
           }
@@ -1806,6 +1784,7 @@ let lastValidStreetPanoId = '';
       } else {
         gsvPanorama.setOptions(opts);
       }
+      gsvPanorama.setVisible(true);
       return gsvPanorama;
     }
 
@@ -1837,7 +1816,8 @@ let lastValidStreetPanoId = '';
         [0.012, 0, Math.min(radius, 8000), google.maps.StreetViewPreference.BEST],
         [0, 0.012, radius, google.maps.StreetViewPreference.BEST]
       ];
-      let fallback = null;
+      let fallbackMove = null;
+      let fallbackOfficial = null;
 
       for (const [dLat, dLng, rad, pref] of attempts) {
         const data = await querySinglePano(lat + dLat, lng + dLng, rad, pref);
@@ -1854,21 +1834,22 @@ let lastValidStreetPanoId = '';
           lng: data.location.latLng.lng()
         };
 
-        // Calle oficial de Google con movimiento en varias direcciones
+        // Ideal: calle oficial de Google con movimiento en varias direcciones
         if (isOfficialId && isGoogle && linksCount >= 2) {
-          lastValidStreetPanoId = panoId;
           return result;
         }
-        // Respaldo: calle oficial con al menos 1 dirección de movimiento
-        if (!fallback && isOfficialId && linksCount >= 1) {
-          fallback = result;
+        // Respaldo 1: calle oficial con al menos 1 dirección de movimiento
+        if (!fallbackMove && isOfficialId && linksCount >= 1) {
+          fallbackMove = result;
+        }
+        // Respaldo 2: cualquier panorama oficial exterior
+        if (!fallbackOfficial && isOfficialId) {
+          fallbackOfficial = result;
         }
       }
 
-      if (fallback) {
-        lastValidStreetPanoId = fallback.panoId;
-        return fallback;
-      }
+      if (fallbackMove) return fallbackMove;
+      if (fallbackOfficial) return fallbackOfficial;
       throw new Error('ZERO_STREET_RESULTS');
     }
 
@@ -1953,7 +1934,7 @@ let lastValidStreetPanoId = '';
       startGame({ type: 'custom', isOfficial: false, mapId: 'world', customLocations: [...customPins], moveMode: 'move', timerSec: 150 });
     };
 
-    // ==================== SELECCIÓN DE UBICACIONES (MASIVA Y SIN REPETICIONES) ====================
+    // ==================== SELECCIÓN DE UBICACIONES ====================
     function pickLocations(mapId, count, seedStr = null) {
       let pool = LOCATIONS.filter(l => l.regions.includes(mapId));
       if (pool.length < count) pool = [...LOCATIONS];
@@ -1974,7 +1955,6 @@ let lastValidStreetPanoId = '';
         });
       }
 
-      // Modo Libre: evitar repetir zonas recientes en la sesión
       let fresh = pool.filter(l => !freePlaySeenNames.has(l.name));
       if (fresh.length < count) { freePlaySeenNames.clear(); fresh = [...pool]; }
       for (let i = fresh.length - 1; i > 0; i--) {
@@ -2005,7 +1985,7 @@ let lastValidStreetPanoId = '';
         mapId: 'world',
         seed: `GEOSTREET-DAILY-${today}`,
         moveMode: 'move',
-        timerSec: 150, // 2 minutos y 30 segundos por ronda
+        timerSec: 150,
         resumeData: saved
       });
     };
@@ -2111,7 +2091,7 @@ let lastValidStreetPanoId = '';
       guessCoords = null;
       updateOpenMapBtn();
       if (guessMarker && guessMap) { guessMap.removeLayer(guessMarker); guessMarker = null; }
-      if (guessMap) guessMap.setView([20, 0], 2);
+      if (guessMap) guessMap.setView();
       const cbtn = document.getElementById('confirm-guess-btn');
       cbtn.disabled = true;
       cbtn.textContent = 'TOCA EN EL MAPA PARA COLOCAR TU CHINCHETA';
@@ -2128,7 +2108,6 @@ let lastValidStreetPanoId = '';
         try {
           await loadGoogleMapsSdk(gsvApiKey);
           let found = null;
-          // Búsqueda determinista por radios crecientes desde el punto objetivo, y fallback al centro de la zona
           const probes = [
             [r.targetLat, r.targetLng, 6000],
             [r.targetLat, r.targetLng, 20000],
@@ -2144,16 +2123,25 @@ let lastValidStreetPanoId = '';
             r.initialPanoId = found.panoId;
             r.engine = 'gsv';
 
+            // Mostrar el contenedor ANTES de inicializar/actualizar para evitar pantalla negra
             document.getElementById('demo-viewer').classList.add('hidden');
             document.getElementById('gsv-container').classList.remove('hidden');
 
+            isRevertingPano = true;
+            lastValidStreetPanoId = found.panoId;
             const pano = ensureSingleGsvPanorama(activeGame.moveMode);
             pano.setPano(found.panoId);
             pano.setPov({ heading: r.initHeading || 0, pitch: 0 });
             pano.setZoom(1);
+            google.maps.event.trigger(pano, 'resize');
+            setTimeout(() => {
+              if (gsvPanorama && window.google?.maps) google.maps.event.trigger(gsvPanorama, 'resize');
+              isRevertingPano = false;
+            }, 350);
             loaded = true;
           }
         } catch (e) {
+          console.error('Street View load error:', e);
           showToast('Error cargando Google Street View');
         }
       }
@@ -2223,7 +2211,13 @@ let lastValidStreetPanoId = '';
       if (!activeGame) return;
       SFX.click();
       const r = activeGame.currentRound;
-      if (r.engine === 'gsv' && gsvPanorama && r.initialPanoId) { gsvPanorama.setPano(r.initialPanoId); gsvPanorama.setZoom(1); }
+      if (r.engine === 'gsv' && gsvPanorama && r.initialPanoId) {
+        isRevertingPano = true;
+        lastValidStreetPanoId = r.initialPanoId;
+        gsvPanorama.setPano(r.initialPanoId);
+        gsvPanorama.setZoom(1);
+        setTimeout(() => { isRevertingPano = false; }, 300);
+      }
     };
 
     function initCompass() {
@@ -2243,7 +2237,151 @@ let lastValidStreetPanoId = '';
       if (activeGame.currentRound.engine === 'gsv' && gsvPanorama) gsvPanorama.setPov({ heading: 0, pitch: 0 });
     };
 
-// ==================== MAPA LEAFLET ====================
+    // ==================== MAPA DE SELECCIÓN (GOOGLE MAPS EN ESPAÑOL · INSTANCIA ÚNICA) ====================
+    let gsvGuessMap = null, gsvGuessMarker = null, leafletGuessMap = null;
+    let activeGuessLayer = 'osm';
+
+    const MAP_VIEWS = {
+      world: [20, 0, 2], europe: [50, 12, 4], spain: [40.2, -3.7, 6],
+      basque: [43.1, -1.8, 8], americas: [10, -75, 3], asia: [20, 108, 3],
+      africa: [2, 20, 3], capitals: [20, 0, 2]
+    };
+
+    function getDefaultView() {
+      return MAP_VIEWS[activeGame?.mapId] || MAP_VIEWS.world;
+    }
+
+    function placeGuessPin(lat, lng) {
+      SFX.pin();
+      guessCoords = { lat, lng };
+      if (gsvGuessMap) {
+        if (!gsvGuessMarker) {
+          gsvGuessMarker = new google.maps.Marker({
+            position: { lat, lng },
+            map: gsvGuessMap,
+            draggable: true
+          });
+          gsvGuessMarker.addListener('dragend', () => {
+            const p = gsvGuessMarker.getPosition();
+            if (p) { guessCoords = { lat: p.lat(), lng: p.lng() }; SFX.pin(); }
+          });
+        } else {
+          gsvGuessMarker.setPosition({ lat, lng });
+          gsvGuessMarker.setMap(gsvGuessMap);
+        }
+        guessMarker = gsvGuessMarker;
+      } else if (leafletGuessMap) {
+        if (guessMarker) guessMarker.setLatLng([lat, lng]);
+        else {
+          guessMarker = L.marker([lat, lng], { draggable: true }).addTo(leafletGuessMap);
+          guessMarker.on('dragend', () => {
+            const p = guessMarker.getLatLng();
+            guessCoords = { lat: p.lat, lng: p.lng };
+            SFX.pin();
+          });
+        }
+      }
+      updateOpenMapBtn();
+      const btn = document.getElementById('confirm-guess-btn');
+      btn.disabled = false;
+      btn.textContent = 'CONFIRMAR UBICACIÓN (ESPACIO)';
+    }
+
+    function ensureGoogleGuessMap() {
+      if (gsvGuessMap) return true;
+      if (!window.google || !window.google.maps) return false;
+      const el = document.getElementById('guess-map');
+      el.innerHTML = '';
+      const [lat, lng, zoom] = getDefaultView();
+      const types = { osm: 'roadmap', sat: 'hybrid', dark: 'terrain' };
+      gsvGuessMap = new google.maps.Map(el, {
+        center: { lat, lng },
+        zoom,
+        minZoom: 2,
+        mapTypeId: types[activeGuessLayer] || 'roadmap',
+        disableDefaultUI: true,
+        zoomControl: true,
+        gestureHandling: 'greedy',
+        clickableIcons: false,
+        draggableCursor: 'crosshair',
+        draggingCursor: 'grabbing',
+        restriction: {
+          latLngBounds: { north: 85, south: -85, west: -180, east: 180 },
+          strictBounds: false
+        }
+      });
+      gsvGuessMap.addListener('click', (e) => {
+        if (e.latLng) placeGuessPin(e.latLng.lat(), e.latLng.lng());
+      });
+      return true;
+    }
+
+    function ensureLeafletFallbackMap() {
+      if (leafletGuessMap || typeof L === 'undefined') return;
+      const [lat, lng, zoom] = getDefaultView();
+      leafletGuessMap = L.map('guess-map', { zoomControl: true, attributionControl: false, touchZoom: true, tap: true }).setView([lat, lng], zoom);
+      setMapLayer(activeGuessLayer);
+      leafletGuessMap.on('click', (e) => placeGuessPin(e.latlng.lat, e.latlng.lng));
+    }
+
+    function initGuessMapSafe() {
+      guessMap = {
+        removeLayer: (m) => {
+          if (gsvGuessMarker) gsvGuessMarker.setMap(null);
+          if (leafletGuessMap && m && typeof leafletGuessMap.removeLayer === 'function') leafletGuessMap.removeLayer(m);
+        },
+        setView: () => {
+          const [lat, lng, zoom] = getDefaultView();
+          if (gsvGuessMap) { gsvGuessMap.setCenter({ lat, lng }); gsvGuessMap.setZoom(zoom); }
+          else if (leafletGuessMap) leafletGuessMap.setView([lat, lng], zoom);
+        },
+        invalidateSize: () => {
+          if (gsvGuessMap && window.google?.maps) google.maps.event.trigger(gsvGuessMap, 'resize');
+          else if (leafletGuessMap) leafletGuessMap.invalidateSize();
+        }
+      };
+    }
+
+    window.setMapLayer = (key) => {
+      activeGuessLayer = key;
+      if (gsvGuessMap) {
+        const types = { osm: 'roadmap', sat: 'hybrid', dark: 'terrain' };
+        gsvGuessMap.setMapTypeId(types[key] || 'roadmap');
+      } else if (leafletGuessMap && typeof L !== 'undefined') {
+        if (currentTileLayer) leafletGuessMap.removeLayer(currentTileLayer);
+        currentTileLayer = L.tileLayer(TILE_LAYERS[key] || TILE_LAYERS.osm, { maxZoom: 19 }).addTo(leafletGuessMap);
+      }
+      ['osm', 'sat', 'dark'].forEach(k => document.getElementById(`layer-${k}`)?.classList.toggle('active', k === key));
+    };
+
+    window.resetGuessMapView = () => {
+      SFX.click();
+      if (guessMap) guessMap.setView();
+    };
+
+    window.openMapDrawer = () => {
+      SFX.click();
+      mapDrawerOpen = true;
+      document.getElementById('map-drawer-overlay').classList.remove('hidden');
+      if (!ensureGoogleGuessMap()) ensureLeafletFallbackMap();
+      if (guessMap) {
+        guessMap.invalidateSize();
+        setTimeout(() => guessMap && guessMap.invalidateSize(), 200);
+      }
+    };
+
+    window.closeMapDrawer = () => {
+      if (!mapDrawerOpen) return;
+      SFX.click();
+      mapDrawerOpen = false;
+      document.getElementById('map-drawer-overlay').classList.add('hidden');
+    };
+
+    function updateOpenMapBtn() {
+      const btn = document.getElementById('open-map-btn');
+      if (guessCoords) { btn.classList.add('has-pin'); btn.textContent = '📍 Chincheta puesta — Ver Mapa'; }
+      else { btn.classList.remove('has-pin'); btn.textContent = '🗺️ Abrir Mapa'; }
+    }
 
     // ==================== RESULTADOS, STREAK Y GUARDADO OFICIAL ====================
     async function checkCountryMatch(guess, actualCountry, distKm) {
@@ -2276,7 +2414,6 @@ let lastValidStreetPanoId = '';
       activeGame.totalScore += pts;
       activeGame.history.push({ name: r.name, actual: [r.actualLat, r.actualLng], guess: guessCoords ? [guessCoords.lat, guessCoords.lng] : null, distKm, pts });
 
-      // Si es Reto Diario Oficial, guardar avance de la ronda terminada (evita recargar para repetir)
       if (activeGame.isOfficial) {
         try {
           localStorage.setItem(getOfficialProgKey(), JSON.stringify({
