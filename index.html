@@ -2243,44 +2243,7 @@ let lastValidStreetPanoId = '';
       if (activeGame.currentRound.engine === 'gsv' && gsvPanorama) gsvPanorama.setPov({ heading: 0, pitch: 0 });
     };
 
-    // ==================== MAPA LEAFLET ====================
-    function initGuessMapSafe() {
-      if (typeof L === 'undefined') return;
-      if (guessMap) { guessMap.remove(); guessMap = null; }
-      guessMap = L.map('guess-map', { zoomControl: true, attributionControl: false, touchZoom: true, tap: true }).setView([20, 0], 2);
-      setMapLayer('osm');
-      guessMap.on('click', (e) => {
-        SFX.pin();
-        guessCoords = { lat: e.latlng.lat, lng: e.latlng.lng };
-        if (guessMarker) guessMarker.setLatLng([guessCoords.lat, guessCoords.lng]);
-        else guessMarker = L.marker([guessCoords.lat, guessCoords.lng]).addTo(guessMap);
-        updateOpenMapBtn();
-        const btn = document.getElementById('confirm-guess-btn');
-        btn.disabled = false;
-        btn.textContent = 'CONFIRMAR UBICACIÓN (ESPACIO)';
-      });
-    }
-    window.setMapLayer = (key) => {
-      if (!guessMap || typeof L === 'undefined') return;
-      if (currentTileLayer) guessMap.removeLayer(currentTileLayer);
-      currentTileLayer = L.tileLayer(TILE_LAYERS[key] || TILE_LAYERS.osm, { maxZoom: 19 }).addTo(guessMap);
-      ['osm', 'sat', 'dark'].forEach(k => document.getElementById(`layer-${k}`).classList.toggle('active', k === key));
-    };
-    window.openMapDrawer = () => {
-      SFX.click(); mapDrawerOpen = true;
-      document.getElementById('map-drawer-overlay').classList.remove('hidden');
-      if (guessMap) { guessMap.invalidateSize(); setTimeout(() => guessMap && guessMap.invalidateSize(), 200); }
-    };
-    window.closeMapDrawer = () => {
-      if (!mapDrawerOpen) return;
-      SFX.click(); mapDrawerOpen = false;
-      document.getElementById('map-drawer-overlay').classList.add('hidden');
-    };
-    function updateOpenMapBtn() {
-      const btn = document.getElementById('open-map-btn');
-      if (guessCoords) { btn.classList.add('has-pin'); btn.textContent = '📍 Chincheta puesta — Ver Mapa'; }
-      else { btn.classList.remove('has-pin'); btn.textContent = '🗺️ Abrir Mapa'; }
-    }
+// ==================== MAPA LEAFLET ====================
 
     // ==================== RESULTADOS, STREAK Y GUARDADO OFICIAL ====================
     async function checkCountryMatch(guess, actualCountry, distKm) {
