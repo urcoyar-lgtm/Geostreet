@@ -3,28 +3,37 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <title>GeoStreet Pro — Juego estilo GeoGuessr</title>
+  <title>GeoStreet Pro — Reto Diario y Ligas</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>🌍</text></svg>" />
 
-  <!-- ==================== PEGA AQUÍ TU CLAVE DE GOOGLE STREET VIEW ==================== -->
+  <!-- ==================== CONFIGURACIÓN PRINCIPAL ==================== -->
   <script>
     window.GEOSTREET_CONFIG = {
-      // Sustituye PEGA_AQUI_TU_CLAVE por tu clave real AIza... (conserva las comillas)
+      // 1) Sustituye PEGA_AQUI_TU_CLAVE_DE_STREET_VIEW por tu clave AIza... de Google Street View
+      //    ¡MUY IMPORTANTE: mantén las comillas dobles "..." y la coma final!
       GOOGLE_STREET_VIEW_KEY: "AIzaSyCy2E1ciKcZwsB71E0QBW8LVS8shdbiSKE",
-      // Cambia a true si quieres ocultar los botones de configuración a tus amigos
-      HIDE_ENGINE_CONFIG: true
+
+      // 2) true oculta los ajustes de motor para que tus amigos vean la interfaz limpia
+      HIDE_ENGINE_CONFIG: true,
+
+      // 3) Tu proyecto gratuito Firebase (Plan Spark) ya configurado
+      FIREBASE_CONFIG: {
+        apiKey: "AIzaSyCM6h0_Ye0CARUBQB2coPrjT8PKtTNV0jc",
+        authDomain: "geostreet-liga.firebaseapp.com",
+        projectId: "geostreet-liga",
+        storageBucket: "geostreet-liga.firebasestorage.app",
+        messagingSenderId: "1032105299167",
+        appId: "1:1032105299167:web:134a23bc1cbffcb5752d6a"
+      }
     };
   </script>
-  <!-- ================================================================================== -->
+  <!-- ================================================================= -->
 
-  <!-- Leaflet CSS (mapa interactivo) -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
-  <!-- MapillaryJS v4 CSS (motor secundario) -->
-  <link rel="stylesheet" href="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.css" />
 
   <style>
     :root {
       --bg: #0B0F19;
-      --bg-2: #0F1524;
       --surface: #131B2E;
       --card: #18223A;
       --card-hover: #202D4B;
@@ -47,40 +56,24 @@
     * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 
     html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      min-height: 100%;
+      margin: 0; padding: 0; width: 100%; min-height: 100%;
       background: radial-gradient(circle at 85% 0%, #162447 0%, var(--bg) 52%);
-      color: var(--text);
-      font-family: var(--font);
-      overflow-x: hidden;
-      line-height: 1.45;
+      color: var(--text); font-family: var(--font);
+      overflow-x: hidden; line-height: 1.45;
     }
 
     .hidden { display: none !important; }
     .screen { display: none; min-height: 100dvh; }
     .screen.active { display: block; }
 
-    button, input, select, textarea {
-      font-family: inherit;
-      color: inherit;
-      outline: none;
-    }
-
-    button {
-      cursor: pointer;
-      border: none;
-      background: none;
-      transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease;
-    }
+    button, input, select, textarea { font-family: inherit; color: inherit; outline: none; }
+    button { cursor: pointer; border: none; background: none; transition: transform 0.14s ease, background 0.18s ease, border-color 0.18s ease, opacity 0.18s ease; }
     button:active:not(:disabled) { transform: scale(0.97); }
     button:disabled { opacity: 0.45; cursor: not-allowed; }
 
     .glass {
-      background: rgba(11, 15, 25, 0.8);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      background: rgba(11, 15, 25, 0.82);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
       border: 1px solid var(--border-strong);
     }
 
@@ -92,202 +85,79 @@
       box-shadow: var(--shadow);
     }
 
+    .card-highlight {
+      border-color: rgba(245, 158, 11, 0.45);
+      background: linear-gradient(160deg, rgba(245, 158, 11, 0.12), rgba(19, 27, 46, 0.96) 55%);
+    }
+
     /* Buttons */
     .btn {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 8px;
-      padding: 11px 16px;
-      border-radius: 12px;
-      font-weight: 700;
-      font-size: 13.5px;
-      border: 1px solid var(--border);
-      background: var(--card);
-      color: var(--text);
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      padding: 11px 16px; border-radius: 12px; font-weight: 700; font-size: 13.5px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
     }
     .btn:hover:not(:disabled) { background: var(--card-hover); border-color: var(--border-strong); }
-
-    .btn-primary {
-      background: linear-gradient(135deg, var(--emerald), var(--emerald-2));
-      color: #03150F;
-      border: none;
-      font-weight: 800;
-      box-shadow: 0 10px 24px rgba(16, 185, 129, 0.28);
-    }
+    .btn-primary { background: linear-gradient(135deg, var(--emerald), var(--emerald-2)); color: #03150F; border: none; font-weight: 800; box-shadow: 0 10px 24px rgba(16, 185, 129, 0.28); }
     .btn-primary:hover:not(:disabled) { filter: brightness(1.07); }
-
-    .btn-blue {
-      background: linear-gradient(135deg, var(--blue), #2563EB);
-      color: #fff;
-      border: none;
-      font-weight: 800;
-    }
-
-    .btn-amber {
-      background: linear-gradient(135deg, var(--amber), #FBBF24);
-      color: #1F1300;
-      border: none;
-      font-weight: 800;
-    }
-
-    .btn-danger {
-      background: rgba(244, 63, 94, 0.16);
-      border: 1px solid rgba(244, 63, 94, 0.45);
-      color: #FDA4AF;
-    }
+    .btn-blue { background: linear-gradient(135deg, var(--blue), #2563EB); color: #fff; border: none; font-weight: 800; }
+    .btn-amber { background: linear-gradient(135deg, var(--amber), #FBBF24); color: #1F1300; border: none; font-weight: 800; box-shadow: 0 10px 24px rgba(245, 158, 11, 0.25); }
+    .btn-danger { background: rgba(244, 63, 94, 0.16); border: 1px solid rgba(244, 63, 94, 0.45); color: #FDA4AF; }
     .btn-danger:hover:not(:disabled) { background: rgba(244, 63, 94, 0.28); }
-
     .btn-sm { padding: 7px 11px; font-size: 12px; border-radius: 10px; }
     .btn-full { width: 100%; }
 
     /* Navbar */
     .topbar {
-      position: sticky;
-      top: 0;
-      z-index: 30;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
+      position: sticky; top: 0; z-index: 30;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
       padding: calc(10px + env(safe-area-inset-top, 0px)) 16px 10px;
-      background: rgba(11, 15, 25, 0.88);
-      backdrop-filter: blur(14px);
+      background: rgba(11, 15, 25, 0.9); backdrop-filter: blur(14px);
       border-bottom: 1px solid var(--border);
     }
-
-    .brand {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      font-weight: 900;
-      font-size: 18px;
-      letter-spacing: -0.02em;
-    }
-    .brand-icon {
-      width: 34px;
-      height: 34px;
-      border-radius: 11px;
-      background: linear-gradient(135deg, var(--emerald), var(--blue));
-      display: grid;
-      place-items: center;
-      font-size: 17px;
-      box-shadow: 0 6px 18px rgba(16, 185, 129, 0.32);
-    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 900; font-size: 18px; letter-spacing: -0.02em; }
+    .brand-icon { width: 34px; height: 34px; border-radius: 11px; background: linear-gradient(135deg, var(--emerald), var(--blue)); display: grid; place-items: center; font-size: 17px; }
     .brand span { color: var(--emerald); }
+    .nav-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
-    .nav-actions {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      flex-wrap: wrap;
-    }
+    .avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.25); flex-shrink: 0; }
+    .avatar-sm { width: 28px; height: 28px; border-radius: 50%; object-fit: cover; border: 1px solid rgba(255,255,255,0.2); flex-shrink: 0; background: var(--card); display: grid; place-items: center; font-size: 12px; font-weight: 800; }
 
     .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 6px 11px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 700;
-      background: var(--card);
-      border: 1px solid var(--border);
+      display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px;
+      border-radius: 999px; font-size: 11.5px; font-weight: 700;
+      background: var(--card); border: 1px solid var(--border);
     }
+    .pill-official { background: rgba(245, 158, 11, 0.16); border-color: rgba(245, 158, 11, 0.5); color: #FCD34D; }
+    .pill-free { background: rgba(59, 130, 246, 0.15); border-color: rgba(59, 130, 246, 0.45); color: #93C5FD; }
     .pill-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--amber); }
     .pill-dot.gsv { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
-    .pill-dot.mly { background: var(--blue); box-shadow: 0 0 8px var(--blue); }
 
     /* Container & Tabs */
-    .container {
-      max-width: 1140px;
-      margin: 0 auto;
-      padding: 18px 16px calc(36px + env(safe-area-inset-bottom, 0px));
-    }
-
-    .tabs {
-      display: flex;
-      gap: 8px;
-      overflow-x: auto;
-      padding-bottom: 6px;
-      margin-bottom: 18px;
-      scrollbar-width: none;
-    }
+    .container { max-width: 1140px; margin: 0 auto; padding: 18px 16px calc(38px + env(safe-area-inset-bottom, 0px)); }
+    .tabs { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 18px; scrollbar-width: none; }
     .tabs::-webkit-scrollbar { display: none; }
+    .tab-btn { padding: 9px 15px; border-radius: 12px; font-weight: 700; font-size: 13px; white-space: nowrap; background: var(--surface); border: 1px solid var(--border); color: var(--text-muted); }
+    .tab-btn.active { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.55); color: #6EE7B7; }
 
-    .tab-btn {
-      padding: 9px 15px;
-      border-radius: 12px;
-      font-weight: 700;
-      font-size: 13px;
-      white-space: nowrap;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      color: var(--text-muted);
-    }
-    .tab-btn.active {
-      background: rgba(16, 185, 129, 0.16);
-      border-color: rgba(16, 185, 129, 0.55);
-      color: #6EE7B7;
-    }
+    .subtabs { display: inline-flex; gap: 6px; background: var(--bg); padding: 4px; border-radius: 12px; border: 1px solid var(--border); }
+    .subtab-btn { padding: 6px 12px; border-radius: 9px; font-size: 12px; font-weight: 700; color: var(--text-muted); }
+    .subtab-btn.active { background: var(--emerald); color: #03150F; font-weight: 800; }
 
-    .hero {
-      display: grid;
-      grid-template-columns: 1.35fr 1fr;
-      gap: 16px;
-      margin-bottom: 20px;
-    }
+    .hero { display: grid; grid-template-columns: 1.25fr 1fr; gap: 16px; margin-bottom: 20px; }
     @media (max-width: 820px) { .hero { grid-template-columns: 1fr; } }
 
-    .hero-title {
-      font-size: clamp(22px, 4vw, 32px);
-      font-weight: 900;
-      margin: 0 0 8px;
-      letter-spacing: -0.03em;
-    }
-    .hero-sub { color: var(--text-muted); margin: 0 0 16px; font-size: 13.5px; }
+    .hero-title { font-size: clamp(21px, 3.6vw, 29px); font-weight: 900; margin: 6px 0 8px; letter-spacing: -0.03em; }
+    .hero-sub { color: var(--text-muted); margin: 0 0 15px; font-size: 13.5px; }
 
-    .grid-maps {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-      gap: 10px;
-      margin-bottom: 18px;
-    }
-    .map-chip {
-      padding: 12px;
-      border-radius: 14px;
-      background: var(--surface);
-      border: 1px solid var(--border);
-      text-align: left;
-      display: flex;
-      flex-direction: column;
-      gap: 4px;
-    }
-    .map-chip.selected {
-      background: rgba(16, 185, 129, 0.14);
-      border-color: var(--emerald);
-      box-shadow: 0 0 0 1px var(--emerald);
-    }
+    .grid-maps { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin-bottom: 18px; }
+    .map-chip { padding: 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); text-align: left; display: flex; flex-direction: column; gap: 4px; }
+    .map-chip.selected { background: rgba(16, 185, 129, 0.14); border-color: var(--emerald); box-shadow: 0 0 0 1px var(--emerald); }
     .map-chip .emoji { font-size: 20px; }
     .map-chip .name { font-weight: 800; font-size: 13px; }
     .map-chip .meta { font-size: 11px; color: var(--text-muted); }
 
-    .grid-modes {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 12px;
-      margin-bottom: 20px;
-    }
-    .mode-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      padding: 15px;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      cursor: pointer;
-    }
+    .grid-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 20px; }
+    .mode-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 15px; display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
     .mode-card:hover { border-color: rgba(16, 185, 129, 0.5); background: var(--card); }
     .mode-icon { font-size: 24px; }
     .mode-title { font-weight: 800; font-size: 15px; }
@@ -296,513 +166,107 @@
     .form-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
     .field { flex: 1; min-width: 140px; display: flex; flex-direction: column; gap: 5px; }
     .field label { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
-    .input, .select {
-      width: 100%;
-      padding: 10px 12px;
-      border-radius: 11px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      color: var(--text);
-      font-size: 13.5px;
-    }
+    .input, .select { width: 100%; padding: 10px 12px; border-radius: 11px; background: var(--bg); border: 1px solid var(--border); color: var(--text); font-size: 13.5px; }
     .input:focus, .select:focus { border-color: var(--emerald); }
 
-    .stats-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(125px, 1fr));
-      gap: 10px;
-      margin-bottom: 16px;
-    }
-    .stat-box {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 13px;
-      padding: 12px;
-    }
+    .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .stat-box { background: var(--bg); border: 1px solid var(--border); border-radius: 13px; padding: 12px; }
     .stat-label { font-size: 11px; color: var(--text-muted); text-transform: uppercase; font-weight: 700; }
     .stat-val { font-family: var(--mono); font-size: 19px; font-weight: 900; color: var(--emerald); margin-top: 2px; }
 
     .list-item {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      padding: 10px 13px;
-      border-radius: 12px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      margin-bottom: 8px;
-      font-size: 13px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 10px 13px; border-radius: 12px; background: var(--bg);
+      border: 1px solid var(--border); margin-bottom: 8px; font-size: 13px;
+    }
+    .list-item.me { border-color: rgba(16, 185, 129, 0.65); background: rgba(16, 185, 129, 0.08); }
+    .lb-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .lb-rank { font-family: var(--mono); font-weight: 900; width: 32px; text-align: center; font-size: 14px; flex-shrink: 0; }
+    .lb-name { font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .lb-sub { font-size: 11.5px; color: var(--text-muted); }
+    .lb-right { text-align: right; flex-shrink: 0; }
+
+    .invite-banner {
+      background: rgba(59, 130, 246, 0.14); border: 1px solid rgba(59, 130, 246, 0.45);
+      border-radius: 14px; padding: 12px 15px; margin-bottom: 16px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
     }
 
     /* ==================== FULLSCREEN GAME VIEW ==================== */
-    #screen-game {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100dvh;
-      background: #000;
-      z-index: 100;
-      overflow: hidden;
-    }
-
-    #street-viewport {
-      position: relative;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background: #050811;
-    }
-
-    #gsv-container, #mly-container, #demo-viewer {
-      position: absolute;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-    }
-
-    #mly-container, #demo-viewer {
-      touch-action: none;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
-    #demo-viewer {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      cursor: grab;
-    }
+    #screen-game { position: fixed; inset: 0; width: 100vw; height: 100dvh; background: #000; z-index: 100; overflow: hidden; }
+    #street-viewport { position: relative; width: 100%; height: 100%; overflow: hidden; background: #050811; }
+    #gsv-container, #demo-viewer { position: absolute; inset: 0; width: 100%; height: 100%; }
+    #demo-viewer { touch-action: none; user-select: none; -webkit-user-select: none; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: grab; background: radial-gradient(circle, #18223A, #050811); }
     #demo-viewer:active { cursor: grabbing; }
-
-    #demo-image {
-      width: 135vw;
-      height: 115dvh;
-      object-fit: cover;
-      pointer-events: none;
-      user-select: none;
-      will-change: transform;
-      transform-origin: center center;
-    }
+    #demo-image { width: 135vw; height: 115dvh; object-fit: cover; pointer-events: none; user-select: none; will-change: transform; transform-origin: center center; }
     @media (min-width: 768px) { #demo-image { width: 120vw; height: 115dvh; } }
 
-    #nmpz-blocker {
-      position: absolute;
-      inset: 0;
-      z-index: 15;
-      background: transparent;
-      touch-action: none;
-      cursor: not-allowed;
-    }
-
-    /* Ocultar pistas residuales en Mapillary/Google */
-    .mapillary-attribution-container,
-    .mapillary-bearing-indicator-container,
+    #nmpz-blocker { position: absolute; inset: 0; z-index: 15; background: transparent; touch-action: none; cursor: not-allowed; }
     .gm-style-cc { display: none !important; }
 
-    /* HUD Minimalista Flotante */
-    .hud-top-left {
-      position: absolute;
-      top: calc(10px + env(safe-area-inset-top, 0px));
-      left: 10px;
-      z-index: 25;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-      max-width: 42vw;
-    }
+    .hud-top-left { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: 10px; z-index: 25; display: flex; align-items: center; gap: 6px; max-width: 45vw; flex-wrap: wrap; }
+    .hud-top-center { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 25; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+    .hud-top-right { position: absolute; top: calc(10px + env(safe-area-inset-top, 0px)); right: 10px; z-index: 25; display: flex; align-items: center; gap: 6px; }
 
-    .hud-top-center {
-      position: absolute;
-      top: calc(10px + env(safe-area-inset-top, 0px));
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 25;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 6px;
-    }
+    .hud-pill { display: inline-flex; align-items: center; gap: 7px; padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 800; white-space: nowrap; box-shadow: 0 8px 20px rgba(0,0,0,0.45); }
+    .hud-icon-btn { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; font-size: 14px; font-weight: 800; color: #fff; box-shadow: 0 8px 20px rgba(0,0,0,0.45); }
 
-    .hud-top-right {
-      position: absolute;
-      top: calc(10px + env(safe-area-inset-top, 0px));
-      right: 10px;
-      z-index: 25;
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-
-    .hud-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      padding: 6px 11px;
-      border-radius: 999px;
-      font-size: 12px;
-      font-weight: 800;
-      white-space: nowrap;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
-    }
-
-    .hud-icon-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 50%;
-      display: grid;
-      place-items: center;
-      font-size: 14px;
-      font-weight: 800;
-      color: #fff;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
-    }
-
-    /* Brújula */
-    .compass-btn {
-      position: relative;
-      width: 132px;
-      height: 34px;
-      border-radius: 999px;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
-    }
-    .compass-needle {
-      position: absolute;
-      top: 0;
-      bottom: 0;
-      left: 50%;
-      width: 2px;
-      background: var(--emerald);
-      z-index: 2;
-    }
-    .compass-strip {
-      display: flex;
-      align-items: center;
-      white-space: nowrap;
-      font-family: var(--mono);
-      font-size: 11px;
-      font-weight: 800;
-      color: #CBD5E1;
-      transition: transform 0.08s linear;
-    }
+    .compass-btn { position: relative; width: 132px; height: 34px; border-radius: 999px; overflow: hidden; display: flex; align-items: center; justify-content: center; box-shadow: 0 8px 20px rgba(0,0,0,0.45); }
+    .compass-needle { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; background: var(--emerald); z-index: 2; }
+    .compass-strip { display: flex; align-items: center; white-space: nowrap; font-family: var(--mono); font-size: 11px; font-weight: 800; color: #CBD5E1; transition: transform 0.08s linear; }
     .compass-tick { width: 32px; text-align: center; }
     .compass-tick.north { color: var(--rose); font-weight: 900; }
 
-    /* Duel & Survival Bars */
-    #duel-hud {
-      position: absolute;
-      top: calc(56px + env(safe-area-inset-top, 0px));
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 24;
-      width: min(92vw, 440px);
-      padding: 9px 13px;
-      border-radius: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
+    #duel-hud { position: absolute; top: calc(56px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 24; width: min(92vw, 440px); padding: 9px 13px; border-radius: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
     .hp-col { flex: 1; }
     .hp-label { display: flex; justify-content: space-between; font-size: 11px; font-weight: 800; margin-bottom: 3px; }
-    .hp-bar { height: 7px; border-radius: 999px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+    .hp-bar { height: 7px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
     .hp-fill { height: 100%; border-radius: 999px; transition: width 0.35s ease; }
 
-    #zoom-pill {
-      position: absolute;
-      top: calc(92px + env(safe-area-inset-top, 0px));
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 26;
-      padding: 4px 11px;
-      border-radius: 999px;
-      font-family: var(--mono);
-      font-size: 12px;
-      font-weight: 900;
-      color: #6EE7B7;
-      pointer-events: none;
-      opacity: 0;
-      transition: opacity 0.2s ease;
-    }
+    #zoom-pill { position: absolute; top: calc(92px + env(safe-area-inset-top, 0px)); left: 50%; transform: translateX(-50%); z-index: 26; padding: 4px 11px; border-radius: 999px; font-family: var(--mono); font-size: 12px; font-weight: 900; color: #6EE7B7; pointer-events: none; opacity: 0; transition: opacity 0.2s ease; }
     #zoom-pill.show { opacity: 1; }
 
-    .hud-bottom-left {
-      position: absolute;
-      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-      left: 12px;
-      z-index: 25;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    /* Botón inferior central: Abrir Mapa */
-    .hud-bottom-center {
-      position: absolute;
-      bottom: calc(18px + env(safe-area-inset-bottom, 0px));
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 26;
-    }
+    .hud-bottom-left { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); left: 12px; z-index: 25; display: flex; flex-direction: column; gap: 8px; }
+    .hud-bottom-center { position: absolute; bottom: calc(18px + env(safe-area-inset-bottom, 0px)); left: 50%; transform: translateX(-50%); z-index: 26; }
 
     #open-map-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 9px;
-      padding: 14px 24px;
-      border-radius: 999px;
-      background: linear-gradient(135deg, var(--emerald), var(--emerald-2));
-      color: #03150F;
-      font-weight: 900;
-      font-size: 14.5px;
-      border: 2px solid rgba(255, 255, 255, 0.28);
-      box-shadow: 0 14px 32px rgba(16, 185, 129, 0.42);
-      white-space: nowrap;
+      display: inline-flex; align-items: center; gap: 9px; padding: 14px 24px; border-radius: 999px;
+      background: linear-gradient(135deg, var(--emerald), var(--emerald-2)); color: #03150F;
+      font-weight: 900; font-size: 14.5px; border: 2px solid rgba(255,255,255,0.28);
+      box-shadow: 0 14px 32px rgba(16, 185, 129, 0.42); white-space: nowrap;
     }
-    #open-map-btn.has-pin {
-      background: linear-gradient(135deg, var(--blue), #2563EB);
-      color: #fff;
-      box-shadow: 0 14px 32px rgba(59, 130, 246, 0.45);
-    }
+    #open-map-btn.has-pin { background: linear-gradient(135deg, var(--blue), #2563EB); color: #fff; box-shadow: 0 14px 32px rgba(59, 130, 246, 0.45); }
 
-    /* Panel Desplegable Grande del Mapa */
-    #map-drawer-overlay {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      background: rgba(3, 7, 18, 0.72);
-      backdrop-filter: blur(8px);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 10px;
-    }
-
-    #map-drawer-panel {
-      width: 92vw;
-      height: 86dvh;
-      max-width: 1180px;
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 20px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
-    }
+    #map-drawer-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(3, 7, 18, 0.72); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; padding: 10px; }
+    #map-drawer-panel { width: 92vw; height: 86dvh; max-width: 1180px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 20px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 24px 60px rgba(0,0,0,0.65); }
     @media (min-width: 768px) { #map-drawer-panel { width: 85vw; height: 85dvh; } }
-
-    .map-drawer-header {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: 10px 14px;
-      background: var(--bg);
-      border-bottom: 1px solid var(--border);
-      flex-wrap: wrap;
-    }
+    .map-drawer-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 14px; background: var(--bg); border-bottom: 1px solid var(--border); flex-wrap: wrap; }
     .layer-group { display: flex; gap: 6px; }
-    .layer-btn {
-      padding: 6px 11px;
-      border-radius: 9px;
-      font-size: 12px;
-      font-weight: 700;
-      background: var(--card);
-      color: var(--text-muted);
-      border: 1px solid var(--border);
-    }
+    .layer-btn { padding: 6px 11px; border-radius: 9px; font-size: 12px; font-weight: 700; background: var(--card); color: var(--text-muted); border: 1px solid var(--border); }
     .layer-btn.active { background: var(--emerald); color: #03150F; border-color: var(--emerald); font-weight: 800; }
-
     #guess-map { flex: 1; width: 100%; min-height: 220px; background: #0F172A; }
+    .map-drawer-footer { padding: 11px 14px; background: var(--bg); border-top: 1px solid var(--border); }
 
-    .map-drawer-footer {
-      padding: 11px 14px;
-      background: var(--bg);
-      border-top: 1px solid var(--border);
-    }
-
-    /* Loader */
-    #round-loader {
-      position: absolute;
-      inset: 0;
-      z-index: 50;
-      background: rgba(11, 15, 25, 0.94);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      gap: 14px;
-      text-align: center;
-      padding: 20px;
-    }
-    .spinner {
-      width: 44px;
-      height: 44px;
-      border-radius: 50%;
-      border: 4px solid rgba(16, 185, 129, 0.2);
-      border-top-color: var(--emerald);
-      animation: spin 0.8s linear infinite;
-    }
+    #round-loader { position: absolute; inset: 0; z-index: 50; background: rgba(11, 15, 25, 0.94); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; text-align: center; padding: 20px; }
+    .spinner { width: 44px; height: 44px; border-radius: 50%; border: 4px solid rgba(16, 185, 129, 0.2); border-top-color: var(--emerald); animation: spin 0.8s linear infinite; }
     @keyframes spin { to { transform: rotate(360deg); } }
 
-    /* Overlays de Resultados */
-    .overlay-full {
-      position: fixed;
-      inset: 0;
-      z-index: 70;
-      background: rgba(11, 15, 25, 0.97);
-      display: flex;
-      flex-direction: column;
-      overflow-y: auto;
-    }
-    .result-map-box {
-      width: 100%;
-      height: 50dvh;
-      min-height: 250px;
-      background: #0F172A;
-      border-bottom: 1px solid var(--border);
-    }
-    .result-body {
-      max-width: 720px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px));
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      text-align: center;
-    }
-    .score-big {
-      font-family: var(--mono);
-      font-size: clamp(30px, 6vw, 46px);
-      font-weight: 900;
-      color: var(--emerald);
-      line-height: 1;
-    }
-    .progress-track { width: 100%; height: 10px; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+    .overlay-full { position: fixed; inset: 0; z-index: 70; background: rgba(11, 15, 25, 0.97); display: flex; flex-direction: column; overflow-y: auto; }
+    .result-map-box { width: 100%; height: 48dvh; min-height: 240px; background: #0F172A; border-bottom: 1px solid var(--border); }
+    .result-body { max-width: 720px; width: 100%; margin: 0 auto; padding: 18px 16px calc(24px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; gap: 12px; text-align: center; }
+    .score-big { font-family: var(--mono); font-size: clamp(30px, 6vw, 46px); font-weight: 900; color: var(--emerald); line-height: 1; }
+    .progress-track { width: 100%; height: 10px; border-radius: 999px; background: rgba(255,255,255,0.1); overflow: hidden; }
     .progress-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--emerald), var(--blue)); transition: width 0.6s ease; }
 
     /* Modales */
-    .modal {
-      position: fixed;
-      inset: 0;
-      z-index: 120;
-      background: rgba(2, 6, 23, 0.78);
-      backdrop-filter: blur(8px);
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 14px;
-    }
+    .modal { position: fixed; inset: 0; z-index: 120; background: rgba(2, 6, 23, 0.78); backdrop-filter: blur(8px); display: none; align-items: center; justify-content: center; padding: 14px; }
     .modal.open { display: flex; }
-    .modal-box {
-      width: 100%;
-      max-width: 500px;
-      background: var(--surface);
-      border: 1px solid var(--border-strong);
-      border-radius: 20px;
-      padding: 20px;
-      box-shadow: var(--shadow);
-      max-height: 88dvh;
-      overflow-y: auto;
-    }
+    .modal-box { width: 100%; max-width: 480px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: 20px; padding: 20px; box-shadow: var(--shadow); max-height: 88dvh; overflow-y: auto; }
     .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
     .modal-title { font-weight: 900; font-size: 17px; margin: 0; }
 
-    /* Engine Selector Cards */
-    .engine-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
-    .engine-opt {
-      padding: 10px 8px;
-      border-radius: 12px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      text-align: center;
-      font-size: 12px;
-      font-weight: 800;
-    }
-    .engine-opt.active { border-color: var(--emerald); background: rgba(16, 185, 129, 0.14); color: #6EE7B7; }
-
-    details.guide {
-      background: var(--bg);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 10px 12px;
-      font-size: 12.5px;
-      margin-top: 10px;
-    }
-    details.guide summary { cursor: pointer; font-weight: 800; color: #93C5FD; }
-    details.guide ol { padding-left: 18px; margin: 8px 0 0; color: var(--text-muted); }
-    details.guide li { margin-bottom: 5px; }
-
-    /* Interruptores de opciones de Street View */
-    .toggle-group { display: flex; flex-direction: column; gap: 8px; margin: 10px 0 12px; }
-    .toggle-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      padding: 10px 12px;
-      border-radius: 12px;
-      background: var(--bg);
-      border: 1px solid var(--border);
-      cursor: pointer;
-    }
-    .toggle-text { display: flex; flex-direction: column; gap: 2px; }
-    .toggle-title { font-size: 13px; font-weight: 700; color: var(--text); }
-    .toggle-sub { font-size: 11.5px; color: var(--text-muted); }
-    .toggle-row input[type="checkbox"] {
-      width: 40px;
-      height: 22px;
-      appearance: none;
-      -webkit-appearance: none;
-      background: rgba(148, 163, 184, 0.25);
-      border-radius: 999px;
-      position: relative;
-      cursor: pointer;
-      flex-shrink: 0;
-      transition: background 0.2s ease;
-    }
-    .toggle-row input[type="checkbox"]::after {
-      content: "";
-      position: absolute;
-      top: 3px;
-      left: 3px;
-      width: 16px;
-      height: 16px;
-      border-radius: 50%;
-      background: #fff;
-      transition: transform 0.2s ease;
-    }
-    .toggle-row input[type="checkbox"]:checked { background: var(--emerald); }
-    .toggle-row input[type="checkbox"]:checked::after { transform: translateX(18px); }
-
-    /* Toasts */
-    #toast-box {
-      position: fixed;
-      bottom: calc(20px + env(safe-area-inset-bottom, 0px));
-      right: 14px;
-      z-index: 200;
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-      pointer-events: none;
-    }
-    .toast {
-      padding: 10px 14px;
-      border-radius: 12px;
-      background: rgba(19, 27, 46, 0.96);
-      border: 1px solid rgba(16, 185, 129, 0.5);
-      color: #F8FAFC;
-      font-size: 13px;
-      font-weight: 700;
-      box-shadow: var(--shadow);
-    }
+    #toast-box { position: fixed; bottom: calc(20px + env(safe-area-inset-bottom, 0px)); right: 14px; z-index: 200; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+    .toast { padding: 10px 14px; border-radius: 12px; background: rgba(19, 27, 46, 0.96); border: 1px solid rgba(16, 185, 129, 0.5); color: #F8FAFC; font-size: 13px; font-weight: 700; box-shadow: var(--shadow); }
 
     .mono { font-family: var(--mono); }
     .muted { color: var(--text-muted); }
@@ -816,7 +280,7 @@
 </head>
 <body>
 
-  <!-- ==================== PANTALLA PRINCIPAL (LOBBY) ==================== -->
+  <!-- ==================== LOBBY ==================== -->
   <div id="screen-home" class="screen active">
     <header class="topbar">
       <div class="brand">
@@ -824,45 +288,63 @@
         <div>Geo<span>Street</span> <small style="font-size:11px; color:var(--amber);">PRO</small></div>
       </div>
       <div class="nav-actions">
-        <button id="topbar-engine-pill" class="pill" onclick="openModal('modal-engine')" title="Configurar Google Street View / Mapillary">
+        <button id="topbar-engine-pill" class="pill" onclick="openModal('modal-engine')">
           <span id="engine-dot" class="pill-dot"></span>
-          <span id="engine-status-text">Modo Demo</span>
+          <span id="engine-status-text">Google SV</span>
         </button>
         <button class="btn btn-sm" id="home-audio-btn" onclick="toggleAudio()" title="Sonido">🔊</button>
-        <button class="btn btn-sm" id="auth-btn" onclick="openModal('modal-auth')">👤 Invitado</button>
+        <button class="btn btn-sm btn-blue" id="auth-btn" onclick="openModal('modal-auth')">🔵 Entrar con Google</button>
       </div>
     </header>
 
     <main class="container">
+      <!-- Banner invitación a grupo (?grupo=CODIGO) -->
+      <div id="invite-banner" class="invite-banner hidden">
+        <div>
+          <strong id="invite-banner-title">Te han invitado a un grupo</strong>
+          <div class="muted" style="font-size:12.5px;">Inicia sesión con Google para unirte y competir en la clasificación.</div>
+        </div>
+        <button class="btn btn-sm btn-blue" onclick="signInGoogle()">🔵 Entrar y unirme</button>
+      </div>
+
       <div class="tabs">
-        <button class="tab-btn active" onclick="switchTab('play', this)">🎮 Jugar</button>
-        <button class="tab-btn" onclick="switchTab('daily', this)">📅 Reto Diario</button>
-        <button class="tab-btn" onclick="switchTab('groups', this)">👥 Grupos y Ligas</button>
-        <button class="tab-btn" onclick="switchTab('creator', this)">🛠️ Creador</button>
-        <button class="tab-btn" onclick="switchTab('profile', this)">🏆 Perfil</button>
+        <button id="tab-btn-play" class="tab-btn active" onclick="switchTab('play', this)">🎮 Jugar</button>
+        <button id="tab-btn-daily" class="tab-btn" onclick="switchTab('daily', this)">📅 Reto Diario</button>
+        <button id="tab-btn-groups" class="tab-btn" onclick="switchTab('groups', this)">👥 Grupos y Ligas</button>
+        <button id="tab-btn-creator" class="tab-btn" onclick="switchTab('creator', this)">🛠️ Creador</button>
+        <button id="tab-btn-profile" class="tab-btn" onclick="switchTab('profile', this)">🏆 Perfil</button>
       </div>
 
       <!-- TAB: JUGAR -->
       <section id="tab-play">
         <div class="hero">
-          <div class="card">
-            <h1 class="hero-title">Explora el mundo con Google Street View real</h1>
-            <p class="hero-sub">Reglas oficiales de GeoGuessr: 5 rondas, 25.000 puntos, reutilización de instancia única (0 € en Google Cloud) y zoom táctil con dos dedos.</p>
-            <div style="display:flex; gap:10px; flex-wrap:wrap;">
-              <button class="btn btn-primary" onclick="startClassicGame()">🚀 Partida Clásica</button>
-              <button class="btn btn-amber" onclick="startDailyChallenge()">📅 Reto Diario</button>
-              <button id="hero-engine-btn" class="btn btn-blue" onclick="openModal('modal-engine')">🔑 Configurar Street View</button>
+          <!-- Tarjeta Oficial Reto Diario -->
+          <div class="card card-highlight">
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+              <span class="pill pill-official">🏆 OFICIAL · CLASIFICATORIO</span>
+              <span class="pill">⏱️ 2:30 / ronda · 🚶 Movimiento libre</span>
             </div>
+            <h1 class="hero-title">Reto Diario del Grupo</h1>
+            <p class="hero-sub">Las mismas 5 calles reales del mundo para todos cada día. Solo cuenta tu <strong>primer intento</strong> y suma automáticamente a todos tus grupos.</p>
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+              <button id="home-daily-btn" class="btn btn-amber" onclick="launchDailyFromUI()">📅 Jugar Reto Diario (2:30)</button>
+              <button class="btn btn-sm" onclick="switchTab('groups', document.getElementById('tab-btn-groups'))">👥 Ver mis ligas</button>
+            </div>
+            <div id="home-daily-status" class="muted" style="font-size:12px; margin-top:10px;"></div>
           </div>
 
+          <!-- Tarjeta Modo Libre Ilimitado -->
           <div class="card">
-            <div style="font-weight:800; font-size:14.5px; margin-bottom:10px;">⚙️ Ajustes de partida</div>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px; gap:8px;">
+              <span style="font-weight:800; font-size:15px;">🎮 Modo Libre Ilimitado</span>
+              <span class="pill pill-free">No cuenta en rankings</span>
+            </div>
             <div class="form-row">
               <div class="field">
-                <label>Reglas de movimiento</label>
+                <label>Movimiento</label>
                 <select id="cfg-move" class="select">
-                  <option value="move">Clásico (Move)</option>
-                  <option value="nomove">Sin Moverse (No Move)</option>
+                  <option value="move" selected>Clásico (Moverse)</option>
+                  <option value="nomove">Sin Moverse</option>
                   <option value="nmpz">NMPZ (Bloqueado)</option>
                 </select>
               </div>
@@ -870,28 +352,32 @@
                 <label>Temporizador</label>
                 <select id="cfg-timer" class="select">
                   <option value="0">Sin límite</option>
-                  <option value="30">30 seg</option>
-                  <option value="60">60 seg</option>
-                  <option value="120" selected>120 seg</option>
-                  <option value="180">180 seg</option>
+                  <option value="60">1:00</option>
+                  <option value="120">2:00</option>
+                  <option value="150" selected>2:30</option>
+                  <option value="180">3:00</option>
                 </select>
               </div>
             </div>
-            <div style="font-size:12px; color:var(--text-muted);">
-              Mapa activo: <strong id="selected-map-label" class="text-emerald">Mundo Completo</strong>
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">
+              <div style="font-size:12px;" class="muted">Mapa: <strong id="selected-map-label" class="text-emerald">Mundo Completo</strong></div>
+              <button class="btn btn-primary" onclick="startClassicGame()">🚀 Jugar Modo Libre</button>
             </div>
           </div>
         </div>
 
-        <h3 style="margin:0 0 10px; font-size:15px; font-weight:800;">🗺️ Mapas oficiales (8 zonas)</h3>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin:0 0 10px; flex-wrap:wrap; gap:6px;">
+          <h3 style="margin:0; font-size:15px; font-weight:800;">🗺️ Mapas para Modo Libre (190+ zonas y carreteras aleatorias)</h3>
+          <span class="muted" style="font-size:12px;">Juega todas las partidas que quieras</span>
+        </div>
         <div id="maps-grid" class="grid-maps"></div>
 
-        <h3 style="margin:16px 0 10px; font-size:15px; font-weight:800;">⚡ Modos competitivos y locales</h3>
+        <h3 style="margin:16px 0 10px; font-size:15px; font-weight:800;">⚡ Más modos libres (sin ranking)</h3>
         <div class="grid-modes">
           <div class="mode-card" onclick="openModal('modal-duel')">
             <div class="mode-icon">⚔️</div>
             <div class="mode-title">Duelos 1v1 vs IA</div>
-            <div class="mode-desc">6.000 HP contra 4 Bots con dificultad progresiva y multiplicadores crecientes desde la ronda 5.</div>
+            <div class="mode-desc">6.000 HP contra 4 Bots con dificultad progresiva y multiplicadores desde la ronda 5.</div>
             <span class="btn btn-sm btn-primary">Elegir Bot</span>
           </div>
           <div class="mode-card" onclick="startStreakGame()">
@@ -917,45 +403,57 @@
 
       <!-- TAB: RETO DIARIO -->
       <section id="tab-daily" class="hidden">
-        <div class="card" style="margin-bottom:16px;">
+        <div class="card card-highlight" style="margin-bottom:16px;">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
             <div>
-              <div class="pill" style="margin-bottom:8px;">📅 Semilla UTC: <span id="daily-date-label" class="mono text-emerald"></span></div>
+              <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px;">
+                <span class="pill">📅 Hoy (UTC): <strong id="daily-date-label" class="mono text-emerald"></strong></span>
+                <span class="pill pill-official">⏱️ 2:30 / ronda · Movimiento libre</span>
+              </div>
               <h2 style="margin:0 0 6px; font-size:21px;">Reto Diario Global</h2>
-              <p class="muted" style="margin:0; font-size:13px;">Las mismas 5 ubicaciones exactas para todos. 1 intento oficial al día.</p>
+              <p class="muted" style="margin:0; font-size:13px;">5 rondas oficiales. Solo tu primer intento entra en la clasificación global y en todos tus grupos.</p>
             </div>
-            <button id="daily-play-btn" class="btn btn-amber" onclick="startDailyChallenge()">▶ Jugar Reto de Hoy</button>
+            <button id="daily-play-btn" class="btn btn-amber" onclick="launchDailyFromUI()">▶ Jugar Reto de Hoy</button>
           </div>
         </div>
 
         <div class="card">
           <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; flex-wrap:wrap; gap:8px;">
-            <h3 style="margin:0; font-size:16px;">🏆 Clasificación de hoy</h3>
-            <select id="daily-filter-group" class="select" style="width:auto; padding:6px 10px; font-size:12px;" onchange="renderDailyTab()">
-              <option value="all">Global</option>
-            </select>
+            <h3 style="margin:0; font-size:16px;">🏆 Clasificación Global de Hoy</h3>
+            <button class="btn btn-sm" onclick="loadDailyLeaderboard()">🔄 Actualizar</button>
           </div>
-          <div id="daily-leaderboard"></div>
+          <div id="daily-spoiler-note" class="muted" style="font-size:12px; margin-bottom:10px;"></div>
+          <div id="daily-leaderboard"><div class="muted" style="font-size:13px;">Cargando clasificación...</div></div>
         </div>
       </section>
 
       <!-- TAB: GRUPOS Y LIGAS -->
       <section id="tab-groups" class="hidden">
+        <div id="groups-auth-warning" class="card hidden" style="margin-bottom:16px; border-color:rgba(59,130,246,0.5);">
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap;">
+            <div>
+              <h3 style="margin:0 0 4px;">🔵 Inicia sesión con Google para competir en grupos</h3>
+              <p class="muted" style="margin:0; font-size:13px;">Necesitas tu cuenta gratuita de Google para crear grupos, unirte y guardar tu puesto en tiempo real.</p>
+            </div>
+            <button class="btn btn-blue" onclick="signInGoogle()">🔵 Entrar con Google</button>
+          </div>
+        </div>
+
         <div class="hero">
           <div class="card">
             <h3 style="margin:0 0 8px;">➕ Crear grupo privado</h3>
-            <p class="muted" style="font-size:13px; margin:0 0 12px;">Genera un código de 6 caracteres para jugar las mismas 5 ubicaciones con tus amigos.</p>
-            <div class="form-row">
-              <input id="new-group-name" class="input" placeholder="Ej. Liga de Amigos" />
+            <p class="muted" style="font-size:13px; margin:0 0 12px;">Crea tu liga con amigos y compárteles el enlace de invitación directo.</p>
+            <div class="form-row" style="margin-bottom:0;">
+              <input id="new-group-name" class="input" placeholder="Ej. Liga del Grupo" maxlength="32" />
               <button class="btn btn-primary" onclick="createGroup()">Crear</button>
             </div>
           </div>
 
           <div class="card">
             <h3 style="margin:0 0 8px;">🔑 Unirse con código</h3>
-            <p class="muted" style="font-size:13px; margin:0 0 12px;">Introduce el código de invitación de 6 letras/números.</p>
-            <div class="form-row">
-              <input id="join-group-code" class="input mono" placeholder="A1B2C3" maxlength="6" style="text-transform:uppercase;" />
+            <p class="muted" style="font-size:13px; margin:0 0 12px;">Introduce el código de 6 caracteres de un amigo.</p>
+            <div class="form-row" style="margin-bottom:0;">
+              <input id="join-group-code" class="input mono" placeholder="ABC123" maxlength="8" style="text-transform:uppercase;" />
               <button class="btn btn-blue" onclick="joinGroup()">Unirse</button>
             </div>
           </div>
@@ -963,23 +461,41 @@
 
         <div class="card" style="margin-bottom:16px;">
           <h3 style="margin:0 0 12px;">👥 Mis Grupos y Ligas</h3>
-          <div id="groups-list"></div>
+          <div id="groups-list"><div class="muted" style="font-size:13px;">Aún no estás en ningún grupo.</div></div>
         </div>
 
+        <!-- DETALLE DE GRUPO ACTIVO -->
         <div id="group-detail-card" class="card hidden">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+          <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:10px; margin-bottom:14px;">
             <div>
-              <h3 id="gd-name" style="margin:0;"></h3>
-              <div class="muted" style="font-size:12px;">Código: <strong id="gd-code" class="mono text-emerald"></strong></div>
+              <h2 id="gd-name" style="margin:0 0 4px; font-size:20px;"></h2>
+              <div class="muted" style="font-size:12.5px;">
+                Código: <strong id="gd-code" class="mono text-emerald"></strong> · <span id="gd-members-count">0 miembros</span>
+              </div>
             </div>
-            <button class="btn btn-primary btn-sm" onclick="playActiveGroup()">▶ Jugar reto del grupo</button>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-sm btn-blue" onclick="copyGroupInvite()">🔗 Copiar enlace invitación</button>
+              <button class="btn btn-sm btn-amber" onclick="launchDailyFromUI()">📅 Jugar Reto de Hoy</button>
+            </div>
           </div>
-          <div id="gd-scores" style="margin-bottom:14px;"></div>
-          <div style="font-weight:800; font-size:13px; margin-bottom:6px;">💬 Chat rápido del grupo</div>
-          <div id="gd-chat" style="max-height:150px; overflow-y:auto; margin-bottom:8px;"></div>
-          <div class="form-row" style="margin-bottom:0;">
-            <input id="gd-chat-input" class="input" placeholder="Escribe un mensaje..." />
-            <button class="btn btn-sm btn-primary" onclick="sendGroupChat()">Enviar</button>
+
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+            <div class="subtabs">
+              <button id="gd-tab-today" class="subtab-btn active" onclick="switchGroupBoard('today')">📅 Puestos de Hoy</button>
+              <button id="gd-tab-league" class="subtab-btn" onclick="switchGroupBoard('league')">🏆 Liga Acumulada</button>
+            </div>
+            <span id="gd-board-hint" class="muted" style="font-size:12px;">Reto Diario · 2:30 / ronda</span>
+          </div>
+
+          <div id="gd-scores" style="margin-bottom:16px;"></div>
+
+          <div style="border-top:1px solid var(--border); padding-top:12px;">
+            <div style="font-weight:800; font-size:13px; margin-bottom:8px;">💬 Chat del grupo</div>
+            <div id="gd-chat" style="max-height:170px; overflow-y:auto; margin-bottom:8px; padding-right:4px;"></div>
+            <div class="form-row" style="margin-bottom:0;">
+              <input id="gd-chat-input" class="input" placeholder="Pica al grupo..." maxlength="200" onkeydown="if(event.key==='Enter') sendGroupChat()" />
+              <button class="btn btn-sm btn-primary" onclick="sendGroupChat()">Enviar</button>
+            </div>
           </div>
         </div>
       </section>
@@ -987,9 +503,12 @@
       <!-- TAB: CREADOR DE MAPAS -->
       <section id="tab-creator" class="hidden">
         <div class="card">
-          <h3 style="margin:0 0 6px;">🛠️ Creador de Mapas Personalizados</h3>
-          <p class="muted" style="font-size:13px; margin:0 0 12px;">Haz clic en el mapa para añadir tus propias ubicaciones (mínimo 3) y juégalas en Street View.</p>
-          <div id="creator-map" style="height:320px; border-radius:14px; overflow:hidden; margin-bottom:12px; border:1px solid var(--border);"></div>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px;">
+            <h3 style="margin:0;">🛠️ Creador de Mapas Personalizados</h3>
+            <span class="pill pill-free">Modo Libre</span>
+          </div>
+          <p class="muted" style="font-size:13px; margin:0 0 12px;">Haz clic en el mapa para añadir tus ubicaciones (mínimo 3) y juégalas en Street View real.</p>
+          <div id="creator-map" style="height:340px; border-radius:14px; overflow:hidden; margin-bottom:12px; border:1px solid var(--border);"></div>
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px;">
             <span id="creator-count" class="pill mono">0 ubicaciones marcadas</span>
             <div style="display:flex; gap:8px;">
@@ -1004,17 +523,20 @@
       <section id="tab-profile" class="hidden">
         <div class="card" style="margin-bottom:16px;">
           <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-bottom:14px;">
-            <div>
-              <h2 id="profile-name" style="margin:0; font-size:21px;">Invitado</h2>
-              <div id="profile-meta" class="muted" style="font-size:13px;">Nivel 1 · 0 XP · ELO 1000 (Bronce)</div>
+            <div style="display:flex; align-items:center; gap:12px;">
+              <div id="profile-avatar-wrap"></div>
+              <div>
+                <h2 id="profile-name" style="margin:0; font-size:21px;">Invitado</h2>
+                <div id="profile-meta" class="muted" style="font-size:13px;">Nivel 1 · 0 XP · Sin cuenta Google</div>
+              </div>
             </div>
-            <button class="btn btn-sm" onclick="openModal('modal-auth')">Cuenta</button>
+            <button class="btn btn-sm btn-blue" onclick="openModal('modal-auth')">⚙️ Gestionar cuenta</button>
           </div>
           <div class="stats-grid">
             <div class="stat-box"><div class="stat-label">Partidas</div><div id="stat-games" class="stat-val">0</div></div>
             <div class="stat-box"><div class="stat-label">Mejor 5 Rondas</div><div id="stat-best" class="stat-val">0</div></div>
-            <div class="stat-box"><div class="stat-label">ELO</div><div id="stat-elo" class="stat-val">1000</div></div>
-            <div class="stat-box"><div class="stat-label">Racha Diaria</div><div id="stat-daily" class="stat-val">0</div></div>
+            <div class="stat-box"><div class="stat-label">Retos Diarios</div><div id="stat-daily-count" class="stat-val">0</div></div>
+            <div class="stat-box"><div class="stat-label">Racha Diaria</div><div id="stat-daily-streak" class="stat-val">0</div></div>
           </div>
         </div>
 
@@ -1029,49 +551,43 @@
   <!-- ==================== PANTALLA DE JUEGO FULLSCREEN ==================== -->
   <div id="screen-game" class="screen">
     <div id="street-viewport">
-      <!-- Google Street View (Instancia ÚNICA persistente) -->
       <div id="gsv-container" class="hidden"></div>
-      <!-- MapillaryJS v4 -->
-      <div id="mly-container" class="hidden"></div>
-      <!-- Modo Demo Panorámico -->
       <div id="demo-viewer" class="hidden">
         <img id="demo-image" src="" alt="Vista callejera" draggable="false" />
       </div>
-      <!-- Bloqueador NMPZ -->
       <div id="nmpz-blocker" class="hidden"></div>
 
-      <!-- Loader -->
       <div id="round-loader" class="hidden">
         <div class="spinner"></div>
-        <div id="round-loader-text" style="font-weight:800; font-size:15px;">Buscando panorama exterior...</div>
+        <div id="round-loader-text" style="font-weight:800; font-size:15px;">Buscando calle en Google Street View...</div>
       </div>
 
       <!-- HUD Arriba Izquierda -->
       <div class="hud-top-left">
         <button class="hud-icon-btn glass" onclick="openModal('modal-exit')" title="Salir (Esc)">✕</button>
         <div class="hud-pill glass">
-          <span id="hud-map-label" class="hide-sm text-emerald">Mundo</span>
+          <span id="hud-mode-badge" class="text-emerald">Libre</span>
+          <span style="opacity:0.3;">|</span>
           <span id="hud-round" class="mono">1/5</span>
           <span style="opacity:0.3;">|</span>
           <span id="hud-score" class="mono text-amber">0</span>
         </div>
       </div>
 
-      <!-- HUD Arriba Centro: Brújula + Temporizador -->
+      <!-- HUD Arriba Centro -->
       <div class="hud-top-center">
-        <button class="compass-btn glass" onclick="faceNorth()" title="Orientar al Norte">
+        <button class="compass-btn glass" onclick="faceNorth()" title="Orientar al Norte (R)">
           <div class="compass-needle"></div>
           <div id="compass-strip" class="compass-strip"></div>
         </button>
-        <div id="hud-timer-pill" class="hud-pill glass hidden" style="padding:3px 10px; font-size:11.5px;">
-          <span>⏱️</span><span id="hud-timer" class="mono">02:00</span>
+        <div id="hud-timer-pill" class="hud-pill glass hidden" style="padding:3px 10px; font-size:12px;">
+          <span>⏱️</span><span id="hud-timer" class="mono">02:30</span>
         </div>
       </div>
 
       <!-- HUD Arriba Derecha -->
       <div class="hud-top-right">
-        <button class="hud-icon-btn glass" onclick="resetToStart()" title="Volver al inicio (C)">🚩</button>
-        <span id="hud-engine-badge" class="hud-pill glass hide-sm" style="font-size:11px;">Demo</span>
+        <button class="hud-icon-btn glass" onclick="resetToStart()" title="Volver al punto inicial (C)">🚩</button>
         <button class="hud-icon-btn glass" id="game-audio-btn" onclick="toggleAudio()" title="Sonido">🔊</button>
         <button class="hud-icon-btn glass" onclick="openModal('modal-help')" title="Atajos">?</button>
       </div>
@@ -1089,23 +605,20 @@
         </div>
       </div>
 
-      <!-- Indicador temporal de Zoom -->
       <div id="zoom-pill" class="glass">1.0x</div>
 
-      <!-- Controles Inferiores Izquierda (Zoom rápido en Demo/Mapillary) -->
       <div class="hud-bottom-left">
         <button id="reset-zoom-btn" class="hud-icon-btn glass hidden" onclick="resetZoom()" title="Zoom 1x" style="color:#6EE7B7; font-size:11px;">1x</button>
         <button class="hud-icon-btn glass" onclick="adjustZoom(0.45)" title="Acercar">+</button>
         <button class="hud-icon-btn glass" onclick="adjustZoom(-0.45)" title="Alejar">−</button>
       </div>
 
-      <!-- Botón Flotante Inferior Central: ABRIR MAPA -->
       <div class="hud-bottom-center">
         <button id="open-map-btn" onclick="openMapDrawer()">🗺️ Abrir Mapa</button>
       </div>
     </div>
 
-    <!-- PANEL DESPLEGABLE GRANDE DEL MAPA -->
+    <!-- PANEL DESPLEGABLE DEL MAPA -->
     <div id="map-drawer-overlay" class="hidden" onclick="if(event.target===this) closeMapDrawer()">
       <div id="map-drawer-panel">
         <div class="map-drawer-header">
@@ -1125,7 +638,7 @@
       </div>
     </div>
 
-    <!-- OVERLAY RESULTADO DE RONDA -->
+    <!-- RESULTADO DE RONDA -->
     <div id="round-result-overlay" class="overlay-full hidden">
       <div id="result-map" class="result-map-box"></div>
       <div class="result-body">
@@ -1138,15 +651,20 @@
       </div>
     </div>
 
-    <!-- OVERLAY RESUMEN FINAL -->
+    <!-- RESUMEN FINAL -->
     <div id="final-summary-overlay" class="overlay-full hidden">
       <div id="summary-map" class="result-map-box"></div>
       <div class="result-body">
-        <h2 id="summary-title" style="margin:0; font-size:22px;">🏁 Partida completada</h2>
+        <div>
+          <span id="summary-badge" class="pill pill-free" style="margin-bottom:6px;">Modo Libre · No puntúa</span>
+          <h2 id="summary-title" style="margin:4px 0 0; font-size:22px;">🏁 Partida completada</h2>
+        </div>
         <div id="summary-total" class="score-big">0 / 25.000</div>
+        <div id="summary-save-status" class="muted" style="font-size:12.5px;"></div>
         <div id="summary-rounds-list" style="text-align:left;"></div>
         <div style="display:flex; gap:10px; flex-wrap:wrap;">
-          <button class="btn btn-primary" style="flex:1;" onclick="shareResult()">📋 Compartir resultado</button>
+          <button class="btn btn-primary" style="flex:1;" onclick="shareResult()">📋 Compartir en WhatsApp</button>
+          <button id="summary-groups-btn" class="btn btn-amber hidden" style="flex:1;" onclick="goToGroupsFromSummary()">🏆 Ver clasificación</button>
           <button class="btn" style="flex:1;" onclick="exitToHome()">🏠 Volver al menú</button>
         </div>
       </div>
@@ -1154,81 +672,58 @@
   </div>
 
   <!-- ==================== MODALES ==================== -->
-  <!-- Modal Configuración de Motor (Google Street View / Mapillary / Demo) -->
-  <div id="modal-engine" class="modal" onclick="if(event.target===this) closeModal('modal-engine')">
+  <!-- Modal Login Google / Cuenta -->
+  <div id="modal-auth" class="modal" onclick="if(event.target===this) closeModal('modal-auth')">
     <div class="modal-box">
       <div class="modal-header">
-        <h3 class="modal-title">⚙️ Motor de Street View</h3>
-        <button class="btn btn-sm" onclick="closeModal('modal-engine')">✕</button>
+        <h3 class="modal-title">👤 Cuenta de GeoStreet</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-auth')">✕</button>
       </div>
 
-      <div class="engine-grid">
-        <button id="eng-opt-gsv" class="engine-opt" onclick="selectEnginePref('gsv')">🌐 Google SV<br><small class="muted">Recomendado</small></button>
-        <button id="eng-opt-mly" class="engine-opt" onclick="selectEnginePref('mly')">🧭 Mapillary<br><small class="muted">360° gratis</small></button>
-        <button id="eng-opt-demo" class="engine-opt" onclick="selectEnginePref('demo')">🖼️ Modo Demo<br><small class="muted">Sin claves</small></button>
-      </div>
-
-      <!-- Panel Google Street View -->
-      <div id="eng-panel-gsv">
+      <div id="auth-logged-out-box">
+        <p class="muted" style="font-size:13px; margin-top:0;">Inicia sesión con tu cuenta de Google (gratis) para entrar en el Reto Diario oficial, unirte a grupos y guardar tu progreso en cualquier dispositivo.</p>
+        <button class="btn btn-blue btn-full" style="margin-bottom:14px;" onclick="signInGoogle()">🔵 Continuar con Google</button>
         <div class="field" style="margin-bottom:10px;">
-          <label>Google Maps API Key (opcional si ya hay una integrada)</label>
-          <input id="gsv-key-input" class="input mono" placeholder="AIzaSy..." />
+          <label>O juega solo en Modo Libre como invitado</label>
+          <input id="guest-name-input" class="input" placeholder="Tu apodo temporal" maxlength="20" />
         </div>
-        <div style="display:flex; gap:8px; margin-bottom:8px;">
-          <button class="btn btn-primary" style="flex:1;" onclick="testAndSaveGsvKey()">✅ Probar clave ahora</button>
-          <button class="btn btn-danger" onclick="clearGsvKey()">Borrar</button>
-        </div>
-        <div id="gsv-key-msg" style="font-size:12.5px; margin-bottom:8px;"></div>
-
-        <div class="toggle-group">
-          <label class="toggle-row">
-            <div class="toggle-text">
-              <span class="toggle-title">Mostrar carteles / nombres de calles en la vía</span>
-              <span class="toggle-sub">Muestra las etiquetas de carreteras y calles sobre el Street View.</span>
-            </div>
-            <input type="checkbox" id="gsv-opt-roadlabels" checked onchange="updateGsvDisplayOptions()" />
-          </label>
-          <label class="toggle-row">
-            <div class="toggle-text">
-              <span class="toggle-title">Mostrar tarjeta de dirección y país arriba</span>
-              <span class="toggle-sub">Atención: revela directamente la ciudad y el país en la esquina superior.</span>
-            </div>
-            <input type="checkbox" id="gsv-opt-address" onchange="updateGsvDisplayOptions()" />
-          </label>
-        </div>
-
-        <div class="pill" style="width:100%; justify-content:space-between;">
-          <span class="muted">Instancias cargadas en esta sesión:</span>
-          <strong id="gsv-instance-counter" class="mono text-emerald">0</strong>
-        </div>
-
-        <details class="guide">
-          <summary>📖 Guía rápida: 4 pasos para conseguir tu clave gratis (0 €)</summary>
-          <ol>
-            <li>Entra en <strong>console.cloud.google.com</strong>, crea un proyecto y vincula facturación (tienes 5.000 cargas gratis/mes).</li>
-            <li>Ve a <strong>APIs y servicios → Biblioteca</strong> y activa <strong>Maps JavaScript API</strong>.</li>
-            <li>Ve a <strong>Credenciales → Crear clave de API</strong> y pégala arriba.</li>
-            <li>Para blindar el 0 €, ve a <strong>Cuotas</strong> y pon un tope de <strong>150 peticiones/día</strong> (y restringe por dominio).</li>
-          </ol>
-        </details>
+        <button class="btn btn-full" onclick="saveDisplayName()">Usar apodo en Modo Libre</button>
       </div>
 
-      <!-- Panel Mapillary -->
-      <div id="eng-panel-mly" class="hidden">
+      <div id="auth-logged-in-box" class="hidden">
+        <div class="list-item" style="margin-bottom:14px;">
+          <div class="lb-left">
+            <div id="modal-auth-avatar"></div>
+            <div>
+              <strong id="modal-auth-name"></strong>
+              <div id="modal-auth-email" class="muted" style="font-size:12px;"></div>
+            </div>
+          </div>
+          <span class="pill text-emerald">✓ Google</span>
+        </div>
         <div class="field" style="margin-bottom:10px;">
-          <label>Mapillary Client Token (MLY|...)</label>
-          <input id="mly-token-input" class="input mono" placeholder="MLY|123456|abcdef..." />
+          <label>Apodo visible en clasificaciones</label>
+          <input id="auth-nick-input" class="input" placeholder="Tu apodo" maxlength="20" />
         </div>
-        <div style="display:flex; gap:8px; margin-bottom:8px;">
-          <button class="btn btn-blue" style="flex:1;" onclick="saveMlyToken()">Guardar Token</button>
-          <button class="btn btn-danger" onclick="clearMlyToken()">Borrar</button>
+        <div style="display:flex; gap:8px;">
+          <button class="btn btn-primary" style="flex:1;" onclick="saveDisplayName()">Guardar apodo</button>
+          <button class="btn btn-danger" onclick="signOutGoogle()">Cerrar sesión</button>
         </div>
-        <div id="mly-token-msg" style="font-size:12.5px;"></div>
       </div>
+    </div>
+  </div>
 
-      <!-- Panel Demo -->
-      <div id="eng-panel-demo" class="hidden">
-        <p class="muted" style="font-size:13px; margin:0;">El Modo Demo incluye más de 36 ubicaciones reales con fotografías panorámicas interactivas y zoom pellizcando, sin necesidad de claves.</p>
+  <!-- Modal Reto Diario sin Login -->
+  <div id="modal-daily-auth" class="modal" onclick="if(event.target===this) closeModal('modal-daily-auth')">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title">📅 Reto Diario Oficial</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-daily-auth')">✕</button>
+      </div>
+      <p class="muted" style="font-size:13.5px; margin-top:0;">Para que tu puntuación de hoy aparezca en la clasificación global y en tus grupos de amigos, entra con Google en un toque.</p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <button class="btn btn-blue btn-full" onclick="signInGoogleAndPlayDaily()">🔵 Entrar con Google y jugar oficial</button>
+        <button class="btn btn-full" onclick="closeModal('modal-daily-auth'); startDailyChallenge(false);">🎮 Jugar solo práctica (no cuenta en ranking)</button>
       </div>
     </div>
   </div>
@@ -1237,7 +732,7 @@
   <div id="modal-duel" class="modal" onclick="if(event.target===this) closeModal('modal-duel')">
     <div class="modal-box">
       <div class="modal-header">
-        <h3 class="modal-title">⚔️ Elige tu rival IA</h3>
+        <h3 class="modal-title">⚔️ Elige tu rival IA (Modo Libre)</h3>
         <button class="btn btn-sm" onclick="closeModal('modal-duel')">✕</button>
       </div>
       <div style="display:flex; flex-direction:column; gap:8px;">
@@ -1249,22 +744,6 @@
     </div>
   </div>
 
-  <!-- Modal Cuenta -->
-  <div id="modal-auth" class="modal" onclick="if(event.target===this) closeModal('modal-auth')">
-    <div class="modal-box">
-      <div class="modal-header">
-        <h3 class="modal-title">👤 Cuenta de GeoStreet Pro</h3>
-        <button class="btn btn-sm" onclick="closeModal('modal-auth')">✕</button>
-      </div>
-      <button class="btn btn-blue btn-full" style="margin-bottom:12px;" onclick="signInGoogle()">🔵 Continuar con Google</button>
-      <div class="field" style="margin-bottom:10px;">
-        <label>Nombre de jugador (Invitado)</label>
-        <input id="guest-name-input" class="input" placeholder="Tu apodo" maxlength="20" />
-      </div>
-      <button class="btn btn-primary btn-full" onclick="saveGuestName()">Guardar nombre</button>
-    </div>
-  </div>
-
   <!-- Modal Pass & Play -->
   <div id="modal-passplay" class="modal" onclick="if(event.target===this) closeModal('modal-passplay')">
     <div class="modal-box">
@@ -1272,9 +751,24 @@
         <h3 class="modal-title">🎉 Pass &amp; Play Local (2–8)</h3>
         <button class="btn btn-sm" onclick="closeModal('modal-passplay')">✕</button>
       </div>
-      <p class="muted" style="font-size:13px; margin-top:0;">Nombres separados por coma:</p>
+      <p class="muted" style="font-size:13px; margin-top:0;">Nombres separados por coma (Modo Libre, no puntúa en ligas):</p>
       <input id="passplay-players-input" class="input" value="Jugador 1, Jugador 2" style="margin-bottom:14px;" />
       <button class="btn btn-primary btn-full" onclick="startPassPlayGame()">🚀 Empezar por turnos</button>
+    </div>
+  </div>
+
+  <!-- Modal Motor (solo visible si HIDE_ENGINE_CONFIG es false) -->
+  <div id="modal-engine" class="modal" onclick="if(event.target===this) closeModal('modal-engine')">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h3 class="modal-title">⚙️ Motor de Street View</h3>
+        <button class="btn btn-sm" onclick="closeModal('modal-engine')">✕</button>
+      </div>
+      <div class="field" style="margin-bottom:10px;">
+        <label>Google Maps API Key</label>
+        <input id="gsv-key-input" class="input mono" placeholder="Clave integrada activa" />
+      </div>
+      <button class="btn btn-primary btn-full" onclick="saveLocalGsvKey()">Guardar clave en este navegador</button>
     </div>
   </div>
 
@@ -1290,7 +784,6 @@
       <div class="list-item"><span>Volver al punto inicial</span><span class="pill mono">C</span></div>
       <div class="list-item"><span>Orientar al Norte</span><span class="pill mono">R</span></div>
       <div class="list-item"><span>Cerrar mapa / Salir</span><span class="pill mono">Esc</span></div>
-      <div class="list-item"><span>Móvil: Zoom pellizcando</span><span class="pill">🤏 2 dedos</span></div>
     </div>
   </div>
 
@@ -1301,7 +794,7 @@
         <h3 class="modal-title">¿Salir de la partida?</h3>
         <button class="btn btn-sm" onclick="closeModal('modal-exit')">✕</button>
       </div>
-      <p class="muted" style="font-size:13px; margin-top:0;">Se perderá el progreso de la ronda actual.</p>
+      <p id="exit-modal-msg" class="muted" style="font-size:13px; margin-top:0;">Se perderá el progreso de la ronda actual.</p>
       <div style="display:flex; gap:10px;">
         <button class="btn" style="flex:1;" onclick="closeModal('modal-exit')">Seguir jugando</button>
         <button class="btn btn-danger" style="flex:1;" onclick="exitToHome()">Salir al menú</button>
@@ -1311,37 +804,281 @@
 
   <div id="toast-box"></div>
 
-  <!-- Librerías externas -->
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://unpkg.com/mapillary-js@4.1.2/dist/mapillary.min.js"></script>
 
   <script type="module">
-    // ==================== FIREBASE OPCIONAL (TRY/CATCH SEGURO) ====================
-    let db = null, auth = null, fbUser = null;
-    const appId = typeof __app_id !== 'undefined' ? __app_id : 'geostreet-pro';
+    import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js';
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js';
+    import { getFirestore, doc, setDoc, getDoc, updateDoc, addDoc, collection, getDocs, onSnapshot, arrayUnion } from 'https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js';
 
-    async function initFirebaseSafe() {
-      try {
-        if (typeof __firebase_config === 'undefined') return;
-        const { initializeApp } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js');
-        const { getAuth, signInAnonymously, signInWithCustomToken, GoogleAuthProvider, signInWithPopup } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js');
-        const { getFirestore, doc, setDoc, getDoc, collection, getDocs } = await import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js');
+    // ==================== CONFIGURACIÓN ====================
+    const CFG = window.GEOSTREET_CONFIG || {};
+    const DEFAULT_GSV_KEY = String(CFG.GOOGLE_STREET_VIEW_KEY || '').trim();
+    const HIDE_ENGINE_CONFIG = Boolean(CFG.HIDE_ENGINE_CONFIG);
+    const hasDefaultGsvKey = DEFAULT_GSV_KEY.startsWith('AIza');
+    let gsvApiKey = hasDefaultGsvKey ? DEFAULT_GSV_KEY : (localStorage.getItem('geostreet_gsv_key') || '');
 
-        const app = initializeApp(JSON.parse(__firebase_config));
-        auth = getAuth(app);
-        db = getFirestore(app);
-        window._fb = { doc, setDoc, getDoc, collection, getDocs, GoogleAuthProvider, signInWithPopup };
+    // Firebase init
+    let auth = null, db = null, currentUser = null;
+    try {
+      if (CFG.FIREBASE_CONFIG && CFG.FIREBASE_CONFIG.apiKey) {
+        const fbApp = initializeApp(CFG.FIREBASE_CONFIG);
+        auth = getAuth(fbApp);
+        db = getFirestore(fbApp);
+      }
+    } catch (e) { console.error('Firebase init error:', e); }
 
-        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-          fbUser = (await signInWithCustomToken(auth, __initial_auth_token)).user;
-        } else {
-          fbUser = (await signInAnonymously(auth)).user;
-        }
-      } catch (e) {}
-    }
-    initFirebaseSafe();
+    // ==================== 190 ZONAS CON COBERTURA STREET VIEW REAL ====================
+    // Formato: [Nombre, PaísISO, lat, lng, dispersiónGrados, regiones]
+    const RAW_LOCATIONS = [
+      // País Vasco y Pirineos (18)
+      ['San Sebastián, España','ES',43.3183,-1.9812,0.035,['europe','spain','basque']],
+      ['Bilbao, España','ES',43.2630,-2.9350,0.045,['europe','spain','basque']],
+      ['Vitoria-Gasteiz, España','ES',42.8467,-2.6716,0.04,['europe','spain','basque']],
+      ['Pamplona, España','ES',42.8125,-1.6458,0.04,['europe','spain','basque']],
+      ['Irún, España','ES',43.3390,-1.7896,0.025,['europe','spain','basque']],
+      ['Hondarribia, España','ES',43.3625,-1.7915,0.02,['europe','spain','basque']],
+      ['Zarautz, España','ES',43.2845,-2.1700,0.025,['europe','spain','basque']],
+      ['Getaria y Costa Guipuzcoana, España','ES',43.3036,-2.2036,0.035,['europe','spain','basque']],
+      ['Gernika y Urdaibai, España','ES',43.3168,-2.6774,0.045,['europe','spain','basque']],
+      ['Bermeo, España','ES',43.4209,-2.7215,0.03,['europe','spain','basque']],
+      ['Durango, España','ES',43.1712,-2.6338,0.04,['europe','spain','basque']],
+      ['Biarritz, Francia','FR',43.4832,-1.5586,0.03,['europe','basque']],
+      ['Bayona, Francia','FR',43.4929,-1.4748,0.035,['europe','basque']],
+      ['San Juan de Luz, Francia','FR',43.3881,-1.6631,0.025,['europe','basque']],
+      ['Hendaya, Francia','FR',43.3588,-1.7745,0.02,['europe','basque']],
+      ['Pau, Francia','FR',43.2951,-0.3708,0.045,['europe','basque']],
+      ['Lourdes (Pirineos), Francia','FR',43.0942,-0.0465,0.04,['europe','basque']],
+      ['Andorra la Vella, Andorra','AD',42.5063,1.5218,0.035,['europe','basque','capitals']],
 
-    // ==================== AUDIO PROCEDURAL (WEB AUDIO API) ====================
+      // España (26)
+      ['Madrid, España','ES',40.4168,-3.7038,0.08,['europe','spain','capitals']],
+      ['Barcelona, España','ES',41.3874,2.1686,0.07,['europe','spain']],
+      ['Sevilla, España','ES',37.3891,-5.9845,0.06,['europe','spain']],
+      ['Valencia, España','ES',39.4699,-0.3763,0.06,['europe','spain']],
+      ['Granada, España','ES',37.1773,-3.5986,0.05,['europe','spain']],
+      ['Málaga, España','ES',36.7213,-4.4214,0.06,['europe','spain']],
+      ['Córdoba, España','ES',37.8882,-4.7794,0.05,['europe','spain']],
+      ['Cádiz, España','ES',36.5271,-6.2886,0.04,['europe','spain']],
+      ['Zaragoza, España','ES',41.6488,-0.8891,0.06,['europe','spain']],
+      ['Salamanca, España','ES',40.9701,-5.6635,0.04,['europe','spain']],
+      ['Toledo, España','ES',39.8628,-4.0273,0.04,['europe','spain']],
+      ['Segovia, España','ES',40.9429,-4.1088,0.04,['europe','spain']],
+      ['Burgos, España','ES',42.3439,-3.6969,0.045,['europe','spain']],
+      ['León, España','ES',42.5987,-5.5671,0.045,['europe','spain']],
+      ['Logroño, España','ES',42.4627,-2.4449,0.04,['europe','spain']],
+      ['Santander, España','ES',43.4623,-3.8099,0.045,['europe','spain']],
+      ['Oviedo, España','ES',43.3619,-5.8494,0.045,['europe','spain']],
+      ['Gijón, España','ES',43.5453,-5.6619,0.04,['europe','spain']],
+      ['Santiago de Compostela, España','ES',42.8782,-8.5448,0.045,['europe','spain']],
+      ['A Coruña, España','ES',43.3623,-8.4115,0.04,['europe','spain']],
+      ['Vigo, España','ES',42.2406,-8.7207,0.045,['europe','spain']],
+      ['Alicante, España','ES',38.3452,-0.4810,0.05,['europe','spain']],
+      ['Murcia, España','ES',37.9922,-1.1307,0.05,['europe','spain']],
+      ['Palma de Mallorca, España','ES',39.5696,2.6502,0.06,['europe','spain']],
+      ['Santa Cruz de Tenerife, España','ES',28.4636,-16.2518,0.05,['europe','spain']],
+      ['Las Palmas de Gran Canaria, España','ES',28.1235,-15.4363,0.05,['europe','spain']],
+
+      // Europa (62)
+      ['París, Francia','FR',48.8566,2.3522,0.09,['europe','capitals']],
+      ['Lyon, Francia','FR',45.7640,4.8357,0.06,['europe']],
+      ['Marsella, Francia','FR',43.2965,5.3698,0.06,['europe']],
+      ['Burdeos, Francia','FR',44.8378,-0.5792,0.06,['europe']],
+      ['Toulouse, Francia','FR',43.6047,1.4442,0.06,['europe']],
+      ['Niza, Francia','FR',43.7102,7.2620,0.05,['europe']],
+      ['Estrasburgo, Francia','FR',48.5734,7.7521,0.05,['europe']],
+      ['Nantes, Francia','FR',47.2184,-1.5536,0.06,['europe']],
+      ['Lille, Francia','FR',50.6292,3.0573,0.05,['europe']],
+      ['Roma, Italia','IT',41.9028,12.4964,0.08,['europe','capitals']],
+      ['Milán, Italia','IT',45.4642,9.1900,0.07,['europe']],
+      ['Nápoles, Italia','IT',40.8518,14.2681,0.06,['europe']],
+      ['Florencia, Italia','IT',43.7696,11.2558,0.05,['europe']],
+      ['Venecia (Mestre/Lido), Italia','IT',45.4408,12.3155,0.04,['europe']],
+      ['Bolonia, Italia','IT',44.4949,11.3426,0.05,['europe']],
+      ['Palermo, Italia','IT',38.1157,13.3615,0.05,['europe']],
+      ['Turín, Italia','IT',45.0703,7.6869,0.06,['europe']],
+      ['Londres, Reino Unido','GB',51.5072,-0.1276,0.12,['europe','capitals']],
+      ['Edimburgo, Reino Unido','GB',55.9533,-3.1883,0.06,['europe']],
+      ['Mánchester, Reino Unido','GB',53.4808,-2.2426,0.07,['europe']],
+      ['Liverpool, Reino Unido','GB',53.4084,-2.9916,0.06,['europe']],
+      ['Bristol, Reino Unido','GB',51.4545,-2.5879,0.06,['europe']],
+      ['Belfast, Reino Unido','GB',54.5973,-5.9301,0.06,['europe']],
+      ['Cardiff, Reino Unido','GB',51.4816,-3.1791,0.05,['europe']],
+      ['Lisboa, Portugal','PT',38.7223,-9.1393,0.06,['europe','capitals']],
+      ['Oporto, Portugal','PT',41.1579,-8.6291,0.05,['europe']],
+      ['Faro (Algarve), Portugal','PT',37.0194,-7.9322,0.06,['europe']],
+      ['Coímbra, Portugal','PT',40.2033,-8.4103,0.05,['europe']],
+      ['Berlín, Alemania','DE',52.5200,13.4050,0.09,['europe','capitals']],
+      ['Múnich, Alemania','DE',48.1351,11.5820,0.07,['europe']],
+      ['Hamburgo, Alemania','DE',53.5511,9.9937,0.07,['europe']],
+      ['Colonia, Alemania','DE',50.9375,6.9603,0.06,['europe']],
+      ['Fráncfort, Alemania','DE',50.1109,8.6821,0.06,['europe']],
+      ['Ámsterdam, Países Bajos','NL',52.3676,4.9041,0.06,['europe','capitals']],
+      ['Róterdam, Países Bajos','NL',51.9244,4.4777,0.06,['europe']],
+      ['Bruselas, Bélgica','BE',50.8503,4.3517,0.06,['europe','capitals']],
+      ['Brujas, Bélgica','BE',51.2093,3.2247,0.04,['europe']],
+      ['Zúrich, Suiza','CH',47.3769,8.5417,0.05,['europe']],
+      ['Ginebra, Suiza','CH',46.2044,6.1432,0.045,['europe']],
+      ['Viena, Austria','AT',48.2082,16.3738,0.07,['europe','capitals']],
+      ['Salzburgo, Austria','AT',47.8095,13.0550,0.05,['europe']],
+      ['Praga, República Checa','CZ',50.0755,14.4378,0.07,['europe','capitals']],
+      ['Brno, República Checa','CZ',49.1951,16.6068,0.05,['europe']],
+      ['Varsovia, Polonia','PL',52.2297,21.0122,0.08,['europe','capitals']],
+      ['Cracovia, Polonia','PL',50.0647,19.9450,0.06,['europe']],
+      ['Gdansk, Polonia','PL',54.3520,18.6466,0.06,['europe']],
+      ['Budapest, Hungría','HU',47.4979,19.0402,0.07,['europe','capitals']],
+      ['Atenas, Grecia','GR',37.9838,23.7275,0.06,['europe','capitals']],
+      ['Salónica, Grecia','GR',40.6401,22.9444,0.05,['europe']],
+      ['Dublín, Irlanda','IE',53.3498,-6.2603,0.07,['europe','capitals']],
+      ['Galway, Irlanda','IE',53.2707,-9.0568,0.05,['europe']],
+      ['Reikiavik, Islandia','IS',64.1466,-21.9426,0.06,['europe','capitals']],
+      ['Akureyri, Islandia','IS',65.6885,-18.1262,0.05,['europe']],
+      ['Oslo, Noruega','NO',59.9139,10.7522,0.07,['europe','capitals']],
+      ['Bergen, Noruega','NO',60.3913,5.3221,0.05,['europe']],
+      ['Estocolmo, Suecia','SE',59.3293,18.0686,0.08,['europe','capitals']],
+      ['Gotemburgo, Suecia','SE',57.7089,11.9746,0.06,['europe']],
+      ['Copenhague, Dinamarca','DK',55.6761,12.5683,0.07,['europe','capitals']],
+      ['Helsinki, Finlandia','FI',60.1699,24.9384,0.07,['europe','capitals']],
+      ['Tallin, Estonia','EE',59.4370,24.7536,0.05,['europe','capitals']],
+      ['Riga, Letonia','LV',56.9496,24.1052,0.06,['europe','capitals']],
+      ['Vilna, Lituania','LT',54.6872,25.2797,0.06,['europe','capitals']],
+      ['Zagreb, Croacia','HR',45.8150,15.9819,0.06,['europe','capitals']],
+      ['Split, Croacia','HR',43.5081,16.4402,0.05,['europe']],
+      ['Liubliana, Eslovenia','SI',46.0569,14.5058,0.05,['europe','capitals']],
+      ['Bratislava, Eslovaquia','SK',48.1486,17.1077,0.05,['europe','capitals']],
+      ['Bucarest, Rumanía','RO',44.4268,26.1025,0.07,['europe','capitals']],
+      ['Sofía, Bulgaria','BG',42.6977,23.3219,0.06,['europe','capitals']],
+      ['Belgrado, Serbia','RS',44.7866,20.4489,0.06,['europe','capitals']],
+      ['Estambul, Turquía','TR',41.0082,28.9784,0.09,['europe','asia']],
+      ['Ankara, Turquía','TR',39.9334,32.8597,0.08,['asia','capitals']],
+
+      // América (44)
+      ['Nueva York, EE. UU.','US',40.7128,-74.0060,0.10,['americas']],
+      ['San Francisco, EE. UU.','US',37.7749,-122.4194,0.07,['americas']],
+      ['Los Ángeles, EE. UU.','US',34.0522,-118.2437,0.12,['americas']],
+      ['Chicago, EE. UU.','US',41.8781,-87.6298,0.10,['americas']],
+      ['Miami, EE. UU.','US',25.7617,-80.1918,0.08,['americas']],
+      ['Seattle, EE. UU.','US',47.6062,-122.3321,0.08,['americas']],
+      ['Boston, EE. UU.','US',42.3601,-71.0589,0.07,['americas']],
+      ['Washington D. C., EE. UU.','US',38.9072,-77.0369,0.07,['americas','capitals']],
+      ['Nueva Orleans, EE. UU.','US',29.9511,-90.0715,0.07,['americas']],
+      ['Austin, EE. UU.','US',30.2672,-97.7431,0.08,['americas']],
+      ['Denver, EE. UU.','US',39.7392,-104.9903,0.09,['americas']],
+      ['Las Vegas, EE. UU.','US',36.1699,-115.1398,0.08,['americas']],
+      ['Honolulu (Hawái), EE. UU.','US',21.3069,-157.8583,0.05,['americas']],
+      ['Anchorage (Alaska), EE. UU.','US',61.2181,-149.9003,0.07,['americas']],
+      ['Toronto, Canadá','CA',43.6532,-79.3832,0.10,['americas']],
+      ['Vancouver, Canadá','CA',49.2827,-123.1207,0.08,['americas']],
+      ['Montreal, Canadá','CA',45.5017,-73.5673,0.08,['americas']],
+      ['Calgary, Canadá','CA',51.0447,-114.0719,0.08,['americas']],
+      ['Quebec, Canadá','CA',46.8139,-71.2080,0.06,['americas']],
+      ['Ciudad de México, México','MX',19.4326,-99.1332,0.10,['americas','capitals']],
+      ['Guadalajara, México','MX',20.6597,-103.3496,0.08,['americas']],
+      ['Monterrey, México','MX',25.6866,-100.3161,0.08,['americas']],
+      ['Mérida, México','MX',20.9674,-89.5926,0.06,['americas']],
+      ['Oaxaca, México','MX',17.0732,-96.7266,0.05,['americas']],
+      ['Bogotá, Colombia','CO',4.7110,-74.0721,0.08,['americas','capitals']],
+      ['Medellín, Colombia','CO',6.2442,-75.5812,0.06,['americas']],
+      ['Cartagena, Colombia','CO',10.3910,-75.4794,0.045,['americas']],
+      ['Lima, Perú','PE',-12.0464,-77.0428,0.08,['americas','capitals']],
+      ['Cusco, Perú','PE',-13.5319,-71.9675,0.045,['americas']],
+      ['Arequipa, Perú','PE',-16.4090,-71.5375,0.05,['americas']],
+      ['Quito, Ecuador','EC',-0.1807,-78.4678,0.06,['americas','capitals']],
+      ['Guayaquil, Ecuador','EC',-2.1894,-79.8891,0.06,['americas']],
+      ['Santiago, Chile','CL',-33.4489,-70.6693,0.09,['americas','capitals']],
+      ['Valparaíso, Chile','CL',-33.0472,-71.6127,0.045,['americas']],
+      ['Punta Arenas, Chile','CL',-53.1638,-70.9171,0.04,['americas']],
+      ['Buenos Aires, Argentina','AR',-34.6037,-58.3816,0.10,['americas','capitals']],
+      ['Córdoba, Argentina','AR',-31.4201,-64.1888,0.07,['americas']],
+      ['Mendoza, Argentina','AR',-32.8895,-68.8458,0.06,['americas']],
+      ['Bariloche, Argentina','AR',-41.1335,-71.3103,0.05,['americas']],
+      ['Ushuaia, Argentina','AR',-54.8019,-68.3030,0.03,['americas']],
+      ['Montevideo, Uruguay','UY',-34.9011,-56.1645,0.06,['americas','capitals']],
+      ['Río de Janeiro, Brasil','BR',-22.9068,-43.1729,0.09,['americas']],
+      ['São Paulo, Brasil','BR',-23.5505,-46.6333,0.11,['americas']],
+      ['Salvador de Bahía, Brasil','BR',-12.9714,-38.5014,0.06,['americas']],
+      ['Curitiba, Brasil','BR',-25.4284,-49.2733,0.07,['americas']],
+      ['Florianópolis, Brasil','BR',-27.5954,-48.5480,0.06,['americas']],
+      ['Ciudad de Panamá, Panamá','PA',8.9824,-79.5199,0.05,['americas','capitals']],
+      ['San Juan, Puerto Rico','PR',18.4655,-66.1057,0.045,['americas']],
+
+      // Asia y Oceanía (32)
+      ['Tokio, Japón','JP',35.6762,139.6503,0.11,['asia','capitals']],
+      ['Kioto, Japón','JP',35.0116,135.7681,0.06,['asia']],
+      ['Osaka, Japón','JP',34.6937,135.5023,0.07,['asia']],
+      ['Sapporo, Japón','JP',43.0618,141.3545,0.07,['asia']],
+      ['Fukuoka, Japón','JP',33.5902,130.4017,0.06,['asia']],
+      ['Hiroshima, Japón','JP',34.3853,132.4553,0.05,['asia']],
+      ['Naha (Okinawa), Japón','JP',26.2124,127.6809,0.04,['asia']],
+      ['Seúl, Corea del Sur','KR',37.5665,126.9780,0.09,['asia','capitals']],
+      ['Busan, Corea del Sur','KR',35.1796,129.0756,0.06,['asia']],
+      ['Taipéi, Taiwán','TW',25.0330,121.5654,0.06,['asia','capitals']],
+      ['Kaohsiung, Taiwán','TW',22.6273,120.3014,0.06,['asia']],
+      ['Hong Kong, China','HK',22.3193,114.1694,0.045,['asia']],
+      ['Singapur, Singapur','SG',1.3521,103.8198,0.05,['asia','capitals']],
+      ['Kuala Lumpur, Malasia','MY',3.1390,101.6869,0.08,['asia','capitals']],
+      ['Penang, Malasia','MY',5.4141,100.3288,0.045,['asia']],
+      ['Bangkok, Tailandia','TH',13.7563,100.5018,0.09,['asia','capitals']],
+      ['Chiang Mai, Tailandia','TH',18.7883,98.9853,0.06,['asia']],
+      ['Yakarta, Indonesia','ID',-6.2088,106.8456,0.09,['asia','capitals']],
+      ['Denpasar (Bali), Indonesia','ID',-8.6705,115.2126,0.06,['asia']],
+      ['Manila, Filipinas','PH',14.5995,120.9842,0.07,['asia','capitals']],
+      ['Cebú, Filipinas','PH',10.3157,123.8854,0.05,['asia']],
+      ['Nueva Delhi, India','IN',28.6139,77.2090,0.09,['asia','capitals']],
+      ['Bombay, India','IN',19.0760,72.8777,0.07,['asia']],
+      ['Bangalore, India','IN',12.9716,77.5946,0.08,['asia']],
+      ['Jaipur, India','IN',26.9124,75.7873,0.06,['asia']],
+      ['Colombo, Sri Lanka','LK',6.9271,79.8612,0.05,['asia','capitals']],
+      ['Dubái, Emiratos Árabes','AE',25.2048,55.2708,0.07,['asia']],
+      ['Amán, Jordania','JO',31.9454,35.9284,0.06,['asia','capitals']],
+      ['Tel Aviv, Israel','IL',32.0853,34.7818,0.05,['asia']],
+      ['Sídney, Australia','AU',-33.8688,151.2093,0.10,['asia']],
+      ['Melbourne, Australia','AU',-37.8136,144.9631,0.10,['asia']],
+      ['Brisbane, Australia','AU',-27.4705,153.0260,0.08,['asia']],
+      ['Perth, Australia','AU',-31.9505,115.8605,0.08,['asia']],
+      ['Adelaida, Australia','AU',-34.9285,138.6007,0.07,['asia']],
+      ['Auckland, Nueva Zelanda','NZ',-36.8509,174.7645,0.08,['asia']],
+      ['Wellington, Nueva Zelanda','NZ',-41.2865,174.7762,0.05,['asia','capitals']],
+      ['Christchurch, Nueva Zelanda','NZ',-43.5321,172.6362,0.06,['asia']],
+
+      // África (13)
+      ['Ciudad del Cabo, Sudáfrica','ZA',-33.9249,18.4241,0.08,['africa']],
+      ['Johannesburgo, Sudáfrica','ZA',-26.2041,28.0473,0.09,['africa']],
+      ['Durban, Sudáfrica','ZA',-29.8587,31.0218,0.07,['africa']],
+      ['Pretoria, Sudáfrica','ZA',-25.7479,28.2293,0.07,['africa','capitals']],
+      ['Nairobi, Kenia','KE',-1.2921,36.8219,0.07,['africa','capitals']],
+      ['Mombasa, Kenia','KE',-4.0435,39.6682,0.05,['africa']],
+      ['Lagos, Nigeria','NG',6.5244,3.3792,0.07,['africa']],
+      ['Acra, Ghana','GH',5.6037,-0.1870,0.06,['africa','capitals']],
+      ['Dakar, Senegal','SN',14.7167,-17.4677,0.05,['africa','capitals']],
+      ['Túnez, Túnez','TN',36.8065,10.1815,0.06,['africa','capitals']],
+      ['Kigali, Ruanda','RW',-1.9441,30.0619,0.05,['africa','capitals']],
+      ['Gaborone, Botsuana','BW',-24.6282,25.9231,0.05,['africa','capitals']],
+      ['Kampala, Uganda','UG',0.3476,32.5825,0.05,['africa','capitals']]
+    ];
+
+    const LOCATIONS = RAW_LOCATIONS.map(([name, country, lat, lng, spread, regions]) => ({
+      name, country, lat, lng, spread, regions: ['world', ...regions]
+    }));
+
+    const MAPS = [
+      { id: 'world', name: 'Mundo Completo', emoji: '🌍', maxDist: 14916 },
+      { id: 'europe', name: 'Europa', emoji: '🇪🇺', maxDist: 4200 },
+      { id: 'spain', name: 'España', emoji: '🇪🇸', maxDist: 1100 },
+      { id: 'basque', name: 'País Vasco y Pirineos', emoji: '⛰️', maxDist: 380 },
+      { id: 'americas', name: 'América', emoji: '🌎', maxDist: 11000 },
+      { id: 'asia', name: 'Asia y Oceanía', emoji: '🌏', maxDist: 11000 },
+      { id: 'africa', name: 'África', emoji: '🦁', maxDist: 8000 },
+      { id: 'capitals', name: 'Capitales del Mundo', emoji: '🏛️', maxDist: 14916 }
+    ];
+
+    const TILE_LAYERS = {
+      osm: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+      sat: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+      dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
+    };
+
+    // ==================== AUDIO ====================
     let audioEnabled = true, audioCtx = null;
     function playTone(freq, dur = 0.08, type = 'sine', vol = 0.07) {
       if (!audioEnabled) return;
@@ -1349,14 +1086,11 @@
         if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
         gain.gain.setValueAtTime(vol, audioCtx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-        osc.connect(gain);
-        gain.connect(audioCtx.destination);
-        osc.start();
-        osc.stop(audioCtx.currentTime + dur);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + dur);
       } catch (e) {}
     }
     const SFX = {
@@ -1367,7 +1101,6 @@
       good: () => { playTone(523, 0.1, 'sine', 0.08); setTimeout(() => playTone(659, 0.14, 'sine', 0.09), 90); },
       perfect: () => { playTone(523, 0.09, 'triangle', 0.09); setTimeout(() => playTone(659, 0.09, 'triangle', 0.09), 80); setTimeout(() => playTone(784, 0.22, 'triangle', 0.1), 160); }
     };
-
     window.toggleAudio = () => {
       audioEnabled = !audioEnabled;
       const icon = audioEnabled ? '🔊' : '🔇';
@@ -1376,176 +1109,94 @@
       if (audioEnabled) SFX.click();
     };
 
-    // ==================== 36+ UBICACIONES CURADAS (EXCELENTE COBERTURA GSV) ====================
-    const LOCATIONS = [
-      // País Vasco y Pirineos
-      { name: 'San Sebastián, España', country: 'ES', regions: ['world','europe','spain','basque'], lat: 43.3183, lng: -1.9812, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/3c/La_Concha_Bay%2C_San_Sebasti%C3%A1n.jpg/1600px-La_Concha_Bay%2C_San_Sebasti%C3%A1n.jpg' },
-      { name: 'Bilbao, España', country: 'ES', regions: ['world','europe','spain','basque'], lat: 43.2686, lng: -2.9340, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/12/Guggenheim_Museum_Bilbao_02.jpg/1600px-Guggenheim_Museum_Bilbao_02.jpg' },
-      { name: 'Biarritz, Francia', country: 'FR', regions: ['world','europe','basque'], lat: 43.4832, lng: -1.5586, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/e4/Biarritz_Grande_Plage.jpg/1600px-Biarritz_Grande_Plage.jpg' },
-      { name: 'Pamplona, España', country: 'ES', regions: ['world','europe','spain','basque'], lat: 42.8185, lng: -1.6442, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/3/38/Plaza_del_Castillo_Pamplona.jpg/1600px-Plaza_del_Castillo_Pamplona.jpg' },
-      { name: 'Hondarribia, España', country: 'ES', regions: ['world','europe','spain','basque'], lat: 43.3625, lng: -1.7915, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/9e/Gaztelugatxe_2015.jpg/1600px-Gaztelugatxe_2015.jpg' },
-      { name: 'Lourdes (Pirineos), Francia', country: 'FR', regions: ['world','europe','basque'], lat: 43.0942, lng: -0.0465, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/63/Valle_de_Ordesa.jpg/1600px-Valle_de_Ordesa.jpg' },
-      // España
-      { name: 'Madrid, España', country: 'ES', regions: ['world','europe','spain','capitals'], lat: 40.4168, lng: -3.7038, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/44/Plaza_Mayor_de_Madrid_06.jpg/1600px-Plaza_Mayor_de_Madrid_06.jpg' },
-      { name: 'Barcelona, España', country: 'ES', regions: ['world','europe','spain','wonders'], lat: 41.4036, lng: 2.1744, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/ee/Sagrada_Familia_01.jpg/1600px-Sagrada_Familia_01.jpg' },
-      { name: 'Sevilla, España', country: 'ES', regions: ['world','europe','spain'], lat: 37.3772, lng: -5.9869, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/b7/Plaza_de_Espa%C3%B1a_%28Sevilla%29_-_01.jpg/1600px-Plaza_de_Espa%C3%B1a_%28Sevilla%29_-_01.jpg' },
-      { name: 'Granada, España', country: 'ES', regions: ['world','europe','spain','wonders'], lat: 37.1761, lng: -3.5881, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg/1600px-Dawn_Charles_V_Palace_Alhambra_Granada_Andalusia_Spain.jpg' },
-      { name: 'Valencia, España', country: 'ES', regions: ['world','europe','spain'], lat: 39.4549, lng: -0.3504, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/75/Ciudad_de_las_Artes_y_las_Ciencias%2C_Valencia%2C_Espa%C3%B1a%2C_2014-06-30%2C_DD_134-136_HDR.JPG/1600px-Ciudad_de_las_Artes_y_las_Ciencias%2C_Valencia%2C_Espa%C3%B1a%2C_2014-06-30%2C_DD_134-136_HDR.JPG' },
-      // Europa
-      { name: 'París, Francia', country: 'FR', regions: ['world','europe','capitals','wonders'], lat: 48.8584, lng: 2.2945, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a8/Tour_Eiffel_Wikimedia_Commons.jpg/1600px-Tour_Eiffel_Wikimedia_Commons.jpg' },
-      { name: 'Roma, Italia', country: 'IT', regions: ['world','europe','capitals','wonders'], lat: 41.8902, lng: 12.4922, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/de/Colosseo_2020.jpg/1600px-Colosseo_2020.jpg' },
-      { name: 'Londres, Reino Unido', country: 'GB', regions: ['world','europe','capitals','wonders'], lat: 51.5007, lng: -0.1246, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/93/Clock_Tower_-_Palace_of_Westminster%2C_London_-_May_2007.jpg/1600px-Clock_Tower_-_Palace_of_Westminster%2C_London_-_May_2007.jpg' },
-      { name: 'Ámsterdam, Países Bajos', country: 'NL', regions: ['world','europe','capitals'], lat: 52.3676, lng: 4.9041, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/b/be/KeizersgrachtReguliersgrachtAmsterdam.jpg/1600px-KeizersgrachtReguliersgrachtAmsterdam.jpg' },
-      { name: 'Praga, República Checa', country: 'CZ', regions: ['world','europe','capitals'], lat: 50.0865, lng: 14.4114, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a7/Prague_%286365119737%29.jpg/1600px-Prague_%286365119737%29.jpg' },
-      { name: 'Lisboa, Portugal', country: 'PT', regions: ['world','europe','capitals'], lat: 38.7078, lng: -9.1366, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/41/Lisbon_%2836831596786%29_%28cropped%29.jpg/1600px-Lisbon_%2836831596786%29_%28cropped%29.jpg' },
-      { name: 'Berlín, Alemania', country: 'DE', regions: ['world','europe','capitals'], lat: 52.5163, lng: 13.3777, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/a6/Brandenburger_Tor_abends.jpg/1600px-Brandenburger_Tor_abends.jpg' },
-      { name: 'Atenas, Grecia', country: 'GR', regions: ['world','europe','capitals','wonders'], lat: 37.9715, lng: 23.7257, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/da/The_Parthenon_in_Athens.jpg/1600px-The_Parthenon_in_Athens.jpg' },
-      { name: 'Reikiavik, Islandia', country: 'IS', regions: ['world','europe','capitals'], lat: 64.1417, lng: -21.9266, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/6d/Hallgr%C3%ADmskirkja_2014.jpg/1600px-Hallgr%C3%ADmskirkja_2014.jpg' },
-      { name: 'Estocolmo, Suecia', country: 'SE', regions: ['world','europe','capitals'], lat: 59.3251, lng: 18.0711, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c3/Stockholm_Gamla_Stan_2014.jpg/1600px-Stockholm_Gamla_Stan_2014.jpg' },
-      { name: 'Venecia, Italia', country: 'IT', regions: ['world','europe','wonders'], lat: 45.4340, lng: 12.3388, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/d/df/Piazza_San_Marco_Venice.jpg/1600px-Piazza_San_Marco_Venice.jpg' },
-      // América
-      { name: 'Nueva York, EE. UU.', country: 'US', regions: ['world','americas','wonders'], lat: 40.7580, lng: -73.9855, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/47/New_york_times_square-terabass.jpg/1600px-New_york_times_square-terabass.jpg' },
-      { name: 'San Francisco, EE. UU.', country: 'US', regions: ['world','americas','wonders'], lat: 37.8199, lng: -122.4783, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0c/GoldenGateBridge-001.jpg/1600px-GoldenGateBridge-001.jpg' },
-      { name: 'Ciudad de México, México', country: 'MX', regions: ['world','americas','capitals'], lat: 19.4352, lng: -99.1412, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/15/Palacio_de_Bellas_Artes_CDMX.jpg/1600px-Palacio_de_Bellas_Artes_CDMX.jpg' },
-      { name: 'Río de Janeiro, Brasil', country: 'BR', regions: ['world','americas','wonders'], lat: -22.9519, lng: -43.2105, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/9/98/Cidade_Maravilhosa.jpg/1600px-Cidade_Maravilhosa.jpg' },
-      { name: 'Buenos Aires, Argentina', country: 'AR', regions: ['world','americas','capitals'], lat: -34.6037, lng: -58.3816, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/00/ObeliscoBA2015.2.jpg/1600px-ObeliscoBA2015.2.jpg' },
-      { name: 'Toronto, Canadá', country: 'CA', regions: ['world','americas'], lat: 43.6426, lng: -79.3871, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/Toronto_Skyline_Summer_2020.jpg/1600px-Toronto_Skyline_Summer_2020.jpg' },
-      { name: 'Machu Picchu, Perú', country: 'PE', regions: ['world','americas','wonders'], lat: -13.1631, lng: -72.5450, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/e/eb/Machu_Picchu%2C_Peru.jpg/1600px-Machu_Picchu%2C_Peru.jpg' },
-      // Asia y Oceanía
-      { name: 'Tokio, Japón', country: 'JP', regions: ['world','asia','capitals'], lat: 35.6595, lng: 139.7004, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c5/Tokyo_Shibuya_Scramble_Crossing_2018-10-09.jpg/1600px-Tokyo_Shibuya_Scramble_Crossing_2018-10-09.jpg' },
-      { name: 'Kioto, Japón', country: 'JP', regions: ['world','asia','wonders'], lat: 34.9671, lng: 135.7727, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/0/0e/Torii_path_with_lantern_at_Fushimi_Inari_Taisha_Shrine%2C_Kyoto%2C_Japan.jpg/1600px-Torii_path_with_lantern_at_Fushimi_Inari_Taisha_Shrine%2C_Kyoto%2C_Japan.jpg' },
-      { name: 'Seúl, Corea del Sur', country: 'KR', regions: ['world','asia','capitals'], lat: 37.5796, lng: 126.9770, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/4/45/Gyeongbokgung-Geunjeongjeon.jpg/1600px-Gyeongbokgung-Geunjeongjeon.jpg' },
-      { name: 'Singapur, Singapur', country: 'SG', regions: ['world','asia','capitals','wonders'], lat: 1.2834, lng: 103.8607, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/f/f9/Marina_Bay_Sands_in_the_evening_-_20101120.jpg/1600px-Marina_Bay_Sands_in_the_evening_-_20101120.jpg' },
-      { name: 'Sídney, Australia', country: 'AU', regions: ['world','asia','wonders'], lat: -33.8568, lng: 151.2153, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/7/7c/Sydney_Opera_House_-_Dec_2008.jpg/1600px-Sydney_Opera_House_-_Dec_2008.jpg' },
-      { name: 'Bangkok, Tailandia', country: 'TH', regions: ['world','asia','capitals'], lat: 13.7500, lng: 100.4913, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/a/af/Grand_Palace_Bangkok.jpg/1600px-Grand_Palace_Bangkok.jpg' },
-      { name: 'Agra (Taj Mahal), India', country: 'IN', regions: ['world','asia','wonders'], lat: 27.1751, lng: 78.0421, img: 'https://upload.wikimedia.org/wikipedia/commons/thumb/1/1d/Taj_Mahal_%28Edited%29.jpeg/1600px-Taj_Mahal_%28Edited%29.jpeg' }
-    ];
-
-    const MAPS = [
-      { id: 'world', name: 'Mundo Completo', emoji: '🌍', maxDist: 14916 },
-      { id: 'europe', name: 'Europa', emoji: '🇪🇺', maxDist: 4200 },
-      { id: 'spain', name: 'España', emoji: '🇪🇸', maxDist: 1100 },
-      { id: 'basque', name: 'País Vasco y Pirineos', emoji: '⛰️', maxDist: 450 },
-      { id: 'capitals', name: 'Capitales del Mundo', emoji: '🏛️', maxDist: 14916 },
-      { id: 'americas', name: 'América', emoji: '🌎', maxDist: 11000 },
-      { id: 'asia', name: 'Asia y Oceanía', emoji: '🌏', maxDist: 11000 },
-      { id: 'wonders', name: 'Maravillas Icónicas', emoji: '✨', maxDist: 14916 }
-    ];
-
-    const TILE_LAYERS = {
-      osm: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
-      sat: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
-      dark: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png'
-    };
-
-    // ==================== ESTADO DE MOTOR (GOOGLE SV / MAPILLARY / DEMO) ====================
-    const GEO_CFG = window.GEOSTREET_CONFIG || {};
-    const DEFAULT_GSV_API_KEY = String(GEO_CFG.GOOGLE_STREET_VIEW_KEY || '').trim();
-    const HIDE_ENGINE_CONFIG = Boolean(GEO_CFG.HIDE_ENGINE_CONFIG);
-    const hasDefaultGsvKey = DEFAULT_GSV_API_KEY.startsWith('AIza');
-
-    let enginePref = 'demo';
-    let gsvApiKey = '';
-    let mlyToken = '';
-    let gsvShowRoadLabels = true;
-    let gsvAddressControl = false;
-    try {
-      const savedGsvKey = localStorage.getItem('geostreet_gsv_key') || '';
-      const savedMlyToken = localStorage.getItem('geostreet_mly_token') || '';
-      const savedPref = localStorage.getItem('geostreet_engine_pref') || '';
-
-      mlyToken = savedMlyToken;
-      if (hasDefaultGsvKey) {
-        gsvApiKey = HIDE_ENGINE_CONFIG ? DEFAULT_GSV_API_KEY : (savedGsvKey || DEFAULT_GSV_API_KEY);
-        enginePref = HIDE_ENGINE_CONFIG ? 'gsv' : ((savedPref === 'mly' && savedMlyToken) ? 'mly' : 'gsv');
-      } else {
-        gsvApiKey = savedGsvKey;
-        enginePref = savedPref || (gsvApiKey ? 'gsv' : (mlyToken ? 'mly' : 'demo'));
-      }
-
-      const savedRoad = localStorage.getItem('geostreet_gsv_roadlabels');
-      if (savedRoad !== null) gsvShowRoadLabels = savedRoad === 'true';
-      const savedAddr = localStorage.getItem('geostreet_gsv_address');
-      if (savedAddr !== null) gsvAddressControl = savedAddr === 'true';
-    } catch (e) {
-      if (hasDefaultGsvKey) {
-        gsvApiKey = DEFAULT_GSV_API_KEY;
-        enginePref = 'gsv';
-      }
-    }
-
-    // Google Street View: Instancia ÚNICA persistente (0 € optimizado)
-    let gsvSdkLoaded = false;
-    let loadedGsvKey = '';
-    let gsvPanorama = null;
-    let gsvService = null;
-    let gsvInstancesCreated = 0;
-
-    // MapillaryJS v4
-    let mlyViewer = null;
-
-    // Estado usuario, grupos y creador
+    // ==================== ESTADO GLOBAL ====================
+    let gsvSdkLoaded = false, gsvPanorama = null, gsvService = null;
     let selectedMapId = 'world';
-    let userProfile = { name: 'Invitado', xp: 0, elo: 1000, games: 0, bestScore: 0, dailyStreak: 0, lastDailyUTC: '', achievements: [] };
-    let dailyScores = [];
-    let groupsData = [];
+    let userProfile = loadLocalProfile();
+    let todayOfficialScore = null;
+    let myGroups = [];
     let activeGroupCode = null;
-    let creatorMap = null, customPins = [], customMarkers = [];
+    let activeGroupBoard = 'today'; // 'today' | 'league'
+    let unsubGroupScores = null, unsubGroupChat = null;
+    let cachedGroupScores = [];
+    let pendingInviteCode = new URLSearchParams(window.location.search).get('grupo')?.trim().toUpperCase() || '';
 
-    // Estado partida activa
+    let creatorMap = null, customPins = [], customMarkers = [];
+    let freePlaySeenNames = new Set();
+
     let activeGame = null;
     let guessMap = null, resultMap = null, summaryMap = null;
     let currentTileLayer = null, guessMarker = null, guessCoords = null;
-    let mapDrawerOpen = false;
-    let roundTimerId = null, timeLeft = 0;
+    let mapDrawerOpen = false, roundTimerId = null, timeLeft = 0;
 
-    // Demo Pan & Pinch-to-Zoom
-    let demoPanX = 0, demoPanY = 0, demoZoom = 1.0;
-    let isDragging = false, lastX = 0, lastY = 0;
-    let pinchStartDist = 0, pinchStartZoom = 1.0, lastTapTs = 0, zoomPillTimer = null;
+    // Demo fallback zoom
+    let demoPanX = 0, demoPanY = 0, demoZoom = 1.0, isDragging = false, lastX = 0, lastY = 0, zoomPillTimer = null;
+
+    function loadLocalProfile() {
+      try {
+        const raw = localStorage.getItem('geostreet_profile_v2');
+        if (raw) return { name: 'Invitado', photo: '', xp: 0, games: 0, bestScore: 0, dailyCount: 0, dailyStreak: 0, lastDailyUTC: '', groups: [], achievements: [], ...JSON.parse(raw) };
+      } catch (e) {}
+      return { name: 'Invitado', photo: '', xp: 0, games: 0, bestScore: 0, dailyCount: 0, dailyStreak: 0, lastDailyUTC: '', groups: [], achievements: [] };
+    }
+    function saveLocalProfile() {
+      try { localStorage.setItem('geostreet_profile_v2', JSON.stringify(userProfile)); } catch (e) {}
+    }
 
     // ==================== UTILIDADES ====================
+    function esc(str) {
+      return String(str || '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
     function showToast(msg) {
       const box = document.getElementById('toast-box');
       const el = document.createElement('div');
-      el.className = 'toast';
-      el.textContent = msg;
-      box.appendChild(el);
-      setTimeout(() => el.remove(), 3200);
+      el.className = 'toast'; el.textContent = msg;
+      box.appendChild(el); setTimeout(() => el.remove(), 3400);
+    }
+    function getTodayUTC() { return new Date().toISOString().slice(0, 10); }
+    function getYesterdayUTC() {
+      const d = new Date(); d.setUTCDate(d.getUTCDate() - 1);
+      return d.toISOString().slice(0, 10);
+    }
+    function formatDateEs(utcStr) {
+      const [y, m, d] = utcStr.split('-');
+      return `${d}/${m}/${y}`;
+    }
+    function formatDist(km) { return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`; }
+    function haversineKm(lat1, lon1, lat2, lon2) {
+      const R = 6371, dLat = (lat2 - lat1) * Math.PI / 180, dLon = (lon2 - lon1) * Math.PI / 180;
+      const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+    function calcGeoScore(distKm, maxDistKm) {
+      const perfect = maxDistKm <= 1500 ? 0.025 : 0.15;
+      if (distKm <= perfect) return 5000;
+      return Math.max(0, Math.min(5000, Math.round(5000 * Math.exp(-10 * distKm / maxDistKm))));
+    }
+    function seededRandom(seedStr) {
+      let h = 2166136261 >>> 0;
+      for (let i = 0; i < seedStr.length; i++) { h ^= seedStr.charCodeAt(i); h = Math.imul(h, 16777619); }
+      return () => {
+        h += 0x6D2B79F5;
+        let t = Math.imul(h ^ (h >>> 15), 1 | h);
+        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    function renderAvatarHtml(photo, name, sizeClass = 'avatar-sm') {
+      if (photo) return `<img class="${sizeClass}" src="${esc(photo)}" alt="" referrerpolicy="no-referrer" />`;
+      const letter = esc((name || 'J').trim().charAt(0).toUpperCase());
+      return `<div class="${sizeClass}">${letter}</div>`;
+    }
+    function rankMedal(idx) {
+      if (idx === 0) return '🥇';
+      if (idx === 1) return '🥈';
+      if (idx === 2) return '🥉';
+      return `#${idx + 1}`;
     }
 
-    function applyEngineConfigVisibility() {
-      const hide = HIDE_ENGINE_CONFIG && hasDefaultGsvKey;
-      document.getElementById('hero-engine-btn')?.classList.toggle('hidden', hide);
-      document.getElementById('topbar-engine-pill')?.classList.toggle('hidden', hide);
-    }
-
-    function updateEngineBadge() {
-      const dot = document.getElementById('engine-dot');
-      const txt = document.getElementById('engine-status-text');
-      if (!dot || !txt) return;
-      dot.className = 'pill-dot';
-      if (enginePref === 'gsv' && gsvApiKey) {
-        dot.classList.add('gsv');
-        txt.textContent = 'Google SV';
-      } else if (enginePref === 'mly' && mlyToken) {
-        dot.classList.add('mly');
-        txt.textContent = 'Mapillary 360°';
-      } else {
-        txt.textContent = 'Modo Demo';
-      }
-    }
-
-    window.openModal = (id) => {
-      if (id === 'modal-engine' && HIDE_ENGINE_CONFIG && hasDefaultGsvKey) return;
-      SFX.click();
-      document.getElementById(id).classList.add('open');
-      if (id === 'modal-engine') syncEngineModalUI();
-    };
-    window.closeModal = (id) => {
-      SFX.click();
-      document.getElementById(id).classList.remove('open');
-    };
+    window.openModal = (id) => { SFX.click(); document.getElementById(id).classList.add('open'); if (id === 'modal-auth') syncAuthModal(); };
+    window.closeModal = (id) => { SFX.click(); document.getElementById(id).classList.remove('open'); };
 
     window.switchTab = (tab, btn) => {
       SFX.click();
@@ -1554,120 +1205,588 @@
       });
       document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
       if (btn) btn.classList.add('active');
-      if (tab === 'daily') renderDailyTab();
-      if (tab === 'groups') renderGroups();
+      if (tab === 'daily') loadDailyLeaderboard();
+      if (tab === 'groups') refreshGroupsUI();
       if (tab === 'creator') initCreatorMap();
       if (tab === 'profile') renderProfile();
     };
 
-    function seededRandom(seedStr) {
-      let h = 2166136261 >>> 0;
-      for (let i = 0; i < seedStr.length; i++) {
-        h ^= seedStr.charCodeAt(i);
-        h = Math.imul(h, 16777619);
+    // ==================== FIREBASE AUTH & SINCRONIZACIÓN ====================
+    let playDailyAfterLogin = false;
+
+    if (auth) {
+      onAuthStateChanged(auth, async (user) => {
+        currentUser = user;
+        if (user) {
+          await syncUserFromFirestore(user);
+          await checkTodayOfficialStatus();
+          if (pendingInviteCode) {
+            const code = pendingInviteCode;
+            pendingInviteCode = '';
+            document.getElementById('invite-banner').classList.add('hidden');
+            await joinGroupByCode(code, true);
+          }
+          if (playDailyAfterLogin) {
+            playDailyAfterLogin = false;
+            launchDailyFromUI();
+          }
+        } else {
+          todayOfficialScore = null;
+          myGroups = [];
+          detachGroupListeners();
+        }
+        updateAuthUI();
+        updateDailyButtonsUI();
+        renderProfile();
+        refreshGroupsUI();
+      });
+    }
+
+    async function syncUserFromFirestore(user) {
+      if (!db) return;
+      try {
+        const ref = doc(db, 'users', user.uid);
+        const snap = await getDoc(ref);
+        if (snap.exists()) {
+          const data = snap.data();
+          userProfile = {
+            ...userProfile,
+            ...data,
+            name: data.name || user.displayName || userProfile.name || 'Jugador',
+            photo: user.photoURL || data.photo || '',
+            groups: Array.isArray(data.groups) ? data.groups : []
+          };
+        } else {
+          userProfile = {
+            ...userProfile,
+            name: user.displayName || (userProfile.name !== 'Invitado' ? userProfile.name : 'Jugador'),
+            photo: user.photoURL || '',
+            groups: Array.isArray(userProfile.groups) ? userProfile.groups : []
+          };
+          await setDoc(ref, { ...userProfile, updatedAt: Date.now() }, { merge: true });
+        }
+        saveLocalProfile();
+        await loadMyGroups();
+      } catch (e) { console.error('syncUser error:', e); }
+    }
+
+    async function saveUserToFirestore() {
+      saveLocalProfile();
+      if (!db || !currentUser) return;
+      try {
+        await setDoc(doc(db, 'users', currentUser.uid), { ...userProfile, updatedAt: Date.now() }, { merge: true });
+      } catch (e) { console.error('saveUser error:', e); }
+    }
+
+    async function checkTodayOfficialStatus() {
+      const today = getTodayUTC();
+      if (!db || !currentUser) { todayOfficialScore = null; return; }
+      try {
+        const snap = await getDoc(doc(db, 'daily', today, 'scores', currentUser.uid));
+        todayOfficialScore = snap.exists() ? snap.data() : null;
+        if (todayOfficialScore && userProfile.lastDailyUTC !== today) {
+          userProfile.lastDailyUTC = today;
+          saveLocalProfile();
+        }
+      } catch (e) { todayOfficialScore = null; }
+    }
+
+    window.signInGoogle = async () => {
+      if (!auth) return showToast('Firebase no está configurado');
+      try {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: 'select_account' });
+        await signInWithPopup(auth, provider);
+        closeModal('modal-auth');
+        closeModal('modal-daily-auth');
+        showToast('Sesión iniciada con Google');
+      } catch (e) {
+        if (e.code === 'auth/unauthorized-domain') showToast('Autoriza urcoyar-lgtm.github.io en Firebase Auth');
+        else if (e.code === 'auth/popup-blocked') showToast('Permite ventanas emergentes para iniciar sesión');
+        else if (e.code !== 'auth/popup-closed-by-user') showToast('Error al iniciar sesión: ' + (e.code || e.message));
       }
-      return () => {
-        h += 0x6D2B79F5;
-        let t = Math.imul(h ^ (h >>> 15), 1 | h);
-        t ^= t + Math.imul(t ^ (t >>> 7), 61 | t);
-        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-      };
+    };
+
+    window.signInGoogleAndPlayDaily = async () => {
+      playDailyAfterLogin = true;
+      await window.signInGoogle();
+    };
+
+    window.signOutGoogle = async () => {
+      if (!auth) return;
+      await signOut(auth);
+      closeModal('modal-auth');
+      showToast('Sesión cerrada');
+    };
+
+    window.saveDisplayName = async () => {
+      const inp = document.getElementById(currentUser ? 'auth-nick-input' : 'guest-name-input');
+      const val = inp.value.trim();
+      if (!val) return showToast('Escribe un apodo');
+      userProfile.name = val;
+      await saveUserToFirestore();
+      // Actualizar nombre en info de miembros de sus grupos
+      if (db && currentUser) {
+        for (const code of (userProfile.groups || [])) {
+          try {
+            await updateDoc(doc(db, 'groups', code), {
+              [`memberInfo.${currentUser.uid}`]: { name: userProfile.name, photo: userProfile.photo || '' }
+            });
+          } catch (e) {}
+        }
+      }
+      updateAuthUI();
+      renderProfile();
+      closeModal('modal-auth');
+      showToast(`Apodo actualizado: ${val}`);
+    };
+
+    function updateAuthUI() {
+      const btn = document.getElementById('auth-btn');
+      if (currentUser) {
+        btn.className = 'btn btn-sm';
+        btn.innerHTML = `${renderAvatarHtml(userProfile.photo, userProfile.name, 'avatar')} <span>${esc(userProfile.name)}</span>`;
+      } else {
+        btn.className = 'btn btn-sm btn-blue';
+        btn.textContent = '🔵 Entrar con Google';
+      }
+      document.getElementById('groups-auth-warning').classList.toggle('hidden', !!currentUser);
+      if (pendingInviteCode && !currentUser) {
+        document.getElementById('invite-banner').classList.remove('hidden');
+        document.getElementById('invite-banner-title').textContent = `Te han invitado al grupo ${pendingInviteCode}`;
+      }
     }
 
-    function haversineKm(lat1, lon1, lat2, lon2) {
-      const R = 6371;
-      const dLat = (lat2 - lat1) * Math.PI / 180;
-      const dLon = (lon2 - lon1) * Math.PI / 180;
-      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) ** 2;
-      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    function syncAuthModal() {
+      document.getElementById('auth-logged-out-box').classList.toggle('hidden', !!currentUser);
+      document.getElementById('auth-logged-in-box').classList.toggle('hidden', !currentUser);
+      if (currentUser) {
+        document.getElementById('modal-auth-avatar').innerHTML = renderAvatarHtml(userProfile.photo, userProfile.name, 'avatar-sm');
+        document.getElementById('modal-auth-name').textContent = userProfile.name;
+        document.getElementById('modal-auth-email').textContent = currentUser.email || '';
+        document.getElementById('auth-nick-input').value = userProfile.name;
+      } else {
+        document.getElementById('guest-name-input').value = userProfile.name === 'Invitado' ? '' : userProfile.name;
+      }
     }
 
-    function calcGeoScore(distKm, maxDistKm) {
-      const perfect = maxDistKm <= 1500 ? 0.025 : 0.15;
-      if (distKm <= perfect) return 5000;
-      return Math.max(0, Math.min(5000, Math.round(5000 * Math.exp(-10 * distKm / maxDistKm))));
+    function updateDailyButtonsUI() {
+      const today = getTodayUTC();
+      const homeBtn = document.getElementById('home-daily-btn');
+      const dailyBtn = document.getElementById('daily-play-btn');
+      const statusEl = document.getElementById('home-daily-status');
+      const inProg = getSavedOfficialProgress();
+
+      if (todayOfficialScore) {
+        homeBtn.textContent = '🔄 Practicar Reto de Hoy (No cuenta)';
+        dailyBtn.textContent = '🔄 Repetir en práctica (No puntúa)';
+        statusEl.innerHTML = `✅ Hoy ya completaste tu intento oficial: <strong class="mono text-emerald">${todayOfficialScore.score.toLocaleString()} / 25.000 pts</strong>`;
+      } else if (inProg) {
+        homeBtn.textContent = `▶ Continuar Reto Oficial (Ronda ${inProg.roundIdx + 1}/5)`;
+        dailyBtn.textContent = `▶ Continuar Reto (Ronda ${inProg.roundIdx + 1}/5)`;
+        statusEl.innerHTML = `⏳ Tienes el reto oficial de hoy en curso (${inProg.totalScore.toLocaleString()} pts acumulados).`;
+      } else {
+        homeBtn.textContent = '📅 Jugar Reto Diario (2:30)';
+        dailyBtn.textContent = '▶ Jugar Reto de Hoy';
+        statusEl.textContent = currentUser
+          ? `Fecha oficial UTC: ${formatDateEs(today)} · Tu primer intento entra en las clasificaciones.`
+          : 'Inicia sesión con Google para que tu puntuación cuente en la clasificación.';
+      }
     }
 
-    function formatDist(km) { return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`; }
-    function getTodayUTC() { return new Date().toISOString().slice(0, 10); }
-    function getDivision(elo) {
-      if (elo >= 1600) return 'Campeón';
-      if (elo >= 1400) return 'Diamante';
-      if (elo >= 1200) return 'Oro';
-      if (elo >= 1050) return 'Plata';
-      return 'Bronce';
+    // ==================== ANTI-REINICIO RETO OFICIAL ====================
+    function getOfficialProgKey() {
+      return `geostreet_daily_prog_${getTodayUTC()}_${currentUser ? currentUser.uid : 'guest'}`;
+    }
+    function getSavedOfficialProgress() {
+      if (!currentUser) return null;
+      try {
+        const raw = localStorage.getItem(getOfficialProgKey());
+        if (!raw) return null;
+        const p = JSON.parse(raw);
+        if (p && p.date === getTodayUTC() && p.roundIdx < 5) return p;
+      } catch (e) {}
+      return null;
+    }
+    function saveOfficialProgress() {
+      if (!activeGame || !activeGame.isOfficial || !currentUser) return;
+      try {
+        localStorage.setItem(getOfficialProgKey(), JSON.stringify({
+          date: getTodayUTC(),
+          roundIdx: activeGame.roundIdx,
+          totalScore: activeGame.totalScore,
+          history: activeGame.history
+        }));
+      } catch (e) {}
+    }
+    function clearOfficialProgress() {
+      try { localStorage.removeItem(getOfficialProgKey()); } catch (e) {}
     }
 
-    // ==================== CONFIGURACIÓN GOOGLE STREET VIEW & MAPILLARY ====================
+    // ==================== CLASIFICACIÓN DIARIA GLOBAL ====================
+    window.loadDailyLeaderboard = async () => {
+      const today = getTodayUTC();
+      document.getElementById('daily-date-label').textContent = formatDateEs(today);
+      updateDailyButtonsUI();
+      const box = document.getElementById('daily-leaderboard');
+      const note = document.getElementById('daily-spoiler-note');
+
+      if (!db) { box.innerHTML = '<div class="muted">Base de datos no conectada.</div>'; return; }
+      box.innerHTML = '<div class="muted" style="font-size:13px;">Cargando puntuaciones...</div>';
+      try {
+        const snap = await getDocs(collection(db, 'daily', today, 'scores'));
+        const rows = snap.docs.map(d => d.data()).sort((a, b) => (b.score || 0) - (a.score || 0));
+        const userPlayed = !!todayOfficialScore;
+        note.textContent = userPlayed
+          ? '✅ Ya jugaste hoy: puedes ver la clasificación completa.'
+          : '🙈 Antispoiler activo: los detalles de ubicaciones permanecen ocultos hasta que completes tu intento de hoy.';
+        renderScoreRows(box, rows, userPlayed);
+      } catch (e) {
+        box.innerHTML = '<div class="muted" style="font-size:13px;">No se pudo cargar la clasificación (comprueba las reglas de Firestore).</div>';
+      }
+    };
+
+    function renderScoreRows(container, rows, allowDetails) {
+      if (!rows.length) {
+        container.innerHTML = '<div class="muted" style="font-size:13px;">Todavía nadie ha completado el reto de hoy. ¡Sé el primero!</div>';
+        return;
+      }
+      const leaderScore = rows[0].score || 0;
+      container.innerHTML = rows.map((r, i) => {
+        const isMe = currentUser && r.uid === currentUser.uid;
+        const diff = i === 0 ? 'Líder' : `-${(leaderScore - (r.score || 0)).toLocaleString()} pts`;
+        const avgDist = typeof r.avgDistKm === 'number' ? ` · Media ${formatDist(r.avgDistKm)}` : '';
+        const emojiBar = (allowDetails && r.emojiBar) ? `<div style="font-size:11px; margin-top:2px;">${esc(r.emojiBar)}</div>` : '';
+        return `
+          <div class="list-item ${isMe ? 'me' : ''}">
+            <div class="lb-left">
+              <div class="lb-rank">${rankMedal(i)}</div>
+              ${renderAvatarHtml(r.photo, r.name)}
+              <div style="min-width:0;">
+                <div class="lb-name">${esc(r.name)} ${isMe ? '<span class="text-emerald">(Tú)</span>' : ''}</div>
+                <div class="lb-sub">${diff}${avgDist}</div>
+                ${emojiBar}
+              </div>
+            </div>
+            <div class="lb-right">
+              <div class="mono text-emerald" style="font-weight:900; font-size:14.5px;">${(r.score || 0).toLocaleString()}</div>
+              <div class="muted" style="font-size:11px;">/ 25.000</div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    // ==================== GRUPOS Y LIGAS (TIEMPO REAL) ====================
+    async function loadMyGroups() {
+      if (!db || !currentUser) { myGroups = []; return; }
+      const codes = userProfile.groups || [];
+      const loaded = [];
+      for (const code of codes) {
+        try {
+          const snap = await getDoc(doc(db, 'groups', code));
+          if (snap.exists()) loaded.push(snap.data());
+        } catch (e) {}
+      }
+      myGroups = loaded;
+    }
+
+    function refreshGroupsUI() {
+      const box = document.getElementById('groups-list');
+      if (!currentUser) {
+        box.innerHTML = '<div class="muted" style="font-size:13px;">Inicia sesión con Google para ver tus grupos.</div>';
+        document.getElementById('group-detail-card').classList.add('hidden');
+        return;
+      }
+      if (!myGroups.length) {
+        box.innerHTML = '<div class="muted" style="font-size:13px;">Aún no perteneces a ningún grupo. Crea uno arriba o únete con un código.</div>';
+        document.getElementById('group-detail-card').classList.add('hidden');
+        return;
+      }
+      box.innerHTML = myGroups.map(g => `
+        <div class="list-item ${activeGroupCode === g.code ? 'me' : ''}">
+          <div>
+            <strong>${esc(g.name)}</strong>
+            <span class="pill mono" style="margin-left:6px;">${esc(g.code)}</span>
+            <div class="muted" style="font-size:11.5px; margin-top:2px;">${(g.members || []).length} miembro(s)</div>
+          </div>
+          <button class="btn btn-sm btn-blue" onclick="openGroupDetail('${esc(g.code)}')">Abrir liga</button>
+        </div>
+      `).join('');
+    }
+
+    window.createGroup = async () => {
+      if (!currentUser) return openModal('modal-auth');
+      const inp = document.getElementById('new-group-name');
+      const name = inp.value.trim();
+      if (!name) return showToast('Escribe un nombre para el grupo');
+      const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+      let code = '';
+      for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+      try {
+        const groupObj = {
+          code, name,
+          createdBy: currentUser.uid,
+          createdAt: Date.now(),
+          members: [currentUser.uid],
+          memberInfo: { [currentUser.uid]: { name: userProfile.name, photo: userProfile.photo || '' } }
+        };
+        await setDoc(doc(db, 'groups', code), groupObj);
+        if (!userProfile.groups.includes(code)) userProfile.groups.push(code);
+        await saveUserToFirestore();
+        await addDoc(collection(db, 'groups', code, 'chat'), {
+          uid: currentUser.uid, user: 'Sistema', text: `Grupo "${name}" creado. ¡Comparte el enlace con tus amigos!`, createdAt: Date.now()
+        });
+        await syncTodayScoreToGroup(code);
+        inp.value = '';
+        await loadMyGroups();
+        refreshGroupsUI();
+        openGroupDetail(code);
+        showToast(`Grupo creado · Código: ${code}`);
+      } catch (e) {
+        showToast('Error al crear grupo: ' + (e.message || e.code));
+      }
+    };
+
+    window.joinGroup = async () => {
+      if (!currentUser) return openModal('modal-auth');
+      const inp = document.getElementById('join-group-code');
+      const code = inp.value.trim().toUpperCase();
+      if (code.length < 4) return showToast('Introduce un código válido');
+      const ok = await joinGroupByCode(code, false);
+      if (ok) inp.value = '';
+    };
+
+    async function joinGroupByCode(code, autoOpenTab) {
+      if (!db || !currentUser) return false;
+      try {
+        const ref = doc(db, 'groups', code);
+        const snap = await getDoc(ref);
+        if (!snap.exists()) { showToast(`No existe ningún grupo con código ${code}`); return false; }
+        await updateDoc(ref, {
+          members: arrayUnion(currentUser.uid),
+          [`memberInfo.${currentUser.uid}`]: { name: userProfile.name, photo: userProfile.photo || '' }
+        });
+        if (!userProfile.groups.includes(code)) userProfile.groups.push(code);
+        await saveUserToFirestore();
+        await syncTodayScoreToGroup(code);
+        await loadMyGroups();
+        refreshGroupsUI();
+        if (autoOpenTab) {
+          switchTab('groups', document.getElementById('tab-btn-groups'));
+          // Limpiar ?grupo= de la barra de direcciones
+          try { history.replaceState({}, '', window.location.pathname); } catch (e) {}
+        }
+        openGroupDetail(code);
+        showToast(`Unido a ${snap.data().name}`);
+        return true;
+      } catch (e) {
+        showToast('No se pudo unir al grupo: ' + (e.message || e.code));
+        return false;
+      }
+    }
+
+    async function syncTodayScoreToGroup(code) {
+      if (!db || !currentUser || !todayOfficialScore) return;
+      const today = getTodayUTC();
+      const docId = `${today}_${currentUser.uid}`;
+      try {
+        const ref = doc(db, 'groups', code, 'scores', docId);
+        const existing = await getDoc(ref);
+        if (!existing.exists()) {
+          await setDoc(ref, { ...todayOfficialScore, date: today, uid: currentUser.uid });
+        }
+      } catch (e) {}
+    }
+
+    function detachGroupListeners() {
+      if (unsubGroupScores) { unsubGroupScores(); unsubGroupScores = null; }
+      if (unsubGroupChat) { unsubGroupChat(); unsubGroupChat = null; }
+    }
+
+    window.openGroupDetail = (code) => {
+      activeGroupCode = code;
+      const g = myGroups.find(x => x.code === code);
+      if (!g) return;
+      refreshGroupsUI();
+      document.getElementById('group-detail-card').classList.remove('hidden');
+      document.getElementById('gd-name').textContent = g.name;
+      document.getElementById('gd-code').textContent = g.code;
+      document.getElementById('gd-members-count').textContent = `${(g.members || []).length} miembro(s)`;
+
+      detachGroupListeners();
+      document.getElementById('gd-scores').innerHTML = '<div class="muted" style="font-size:13px;">Cargando clasificación en tiempo real...</div>';
+
+      unsubGroupScores = onSnapshot(collection(db, 'groups', code, 'scores'), (snap) => {
+        cachedGroupScores = snap.docs.map(d => d.data());
+        renderGroupBoard();
+      }, () => {
+        document.getElementById('gd-scores').innerHTML = '<div class="muted">Error al leer puntuaciones del grupo.</div>';
+      });
+
+      unsubGroupChat = onSnapshot(collection(db, 'groups', code, 'chat'), (snap) => {
+        const msgs = snap.docs.map(d => d.data()).sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0)).slice(-40);
+        const chatBox = document.getElementById('gd-chat');
+        chatBox.innerHTML = msgs.length ? msgs.map(m => `
+          <div style="font-size:12.5px; margin-bottom:5px;">
+            <strong class="${m.user === 'Sistema' ? 'text-amber' : 'text-blue'}">${esc(m.user)}:</strong> ${esc(m.text)}
+          </div>
+        `).join('') : '<div class="muted" style="font-size:12px;">Sin mensajes todavía.</div>';
+        chatBox.scrollTop = chatBox.scrollHeight;
+      });
+    };
+
+    window.switchGroupBoard = (mode) => {
+      SFX.click();
+      activeGroupBoard = mode;
+      document.getElementById('gd-tab-today').classList.toggle('active', mode === 'today');
+      document.getElementById('gd-tab-league').classList.toggle('active', mode === 'league');
+      document.getElementById('gd-board-hint').textContent = mode === 'today'
+        ? `Reto de hoy (${formatDateEs(getTodayUTC())}) · 2:30 / ronda`
+        : 'Puntos acumulados y victorias diarias';
+      renderGroupBoard();
+    };
+
+    function renderGroupBoard() {
+      const box = document.getElementById('gd-scores');
+      const today = getTodayUTC();
+
+      if (activeGroupBoard === 'today') {
+        const todayRows = cachedGroupScores
+          .filter(s => s.date === today)
+          .sort((a, b) => (b.score || 0) - (a.score || 0));
+        renderScoreRows(box, todayRows, !!todayOfficialScore);
+        return;
+      }
+
+      // Liga Acumulada: total puntos, media, días y victorias diarias
+      const byDay = {};
+      const byUser = {};
+      cachedGroupScores.forEach(s => {
+        const d = s.date || 'unknown';
+        if (!byDay[d]) byDay[d] = [];
+        byDay[d].push(s);
+
+        if (!byUser[s.uid]) byUser[s.uid] = { uid: s.uid, name: s.name, photo: s.photo || '', total: 0, days: 0, wins: 0 };
+        byUser[s.uid].total += (s.score || 0);
+        byUser[s.uid].days += 1;
+        if (s.name) byUser[s.uid].name = s.name;
+        if (s.photo) byUser[s.uid].photo = s.photo;
+      });
+
+      Object.values(byDay).forEach(dayList => {
+        if (!dayList.length) return;
+        const maxScore = Math.max(...dayList.map(x => x.score || 0));
+        if (maxScore <= 0) return;
+        dayList.filter(x => (x.score || 0) === maxScore).forEach(w => {
+          if (byUser[w.uid]) byUser[w.uid].wins += 1;
+        });
+      });
+
+      const standings = Object.values(byUser).sort((a, b) => b.total - a.total);
+      if (!standings.length) {
+        box.innerHTML = '<div class="muted" style="font-size:13px;">Aún no hay jornadas disputadas en esta liga.</div>';
+        return;
+      }
+
+      const leaderTotal = standings[0].total;
+      box.innerHTML = standings.map((u, i) => {
+        const isMe = currentUser && u.uid === currentUser.uid;
+        const avg = Math.round(u.total / Math.max(1, u.days));
+        const diff = i === 0 ? 'Líder de liga' : `-${(leaderTotal - u.total).toLocaleString()} pts`;
+        return `
+          <div class="list-item ${isMe ? 'me' : ''}">
+            <div class="lb-left">
+              <div class="lb-rank">${rankMedal(i)}</div>
+              ${renderAvatarHtml(u.photo, u.name)}
+              <div style="min-width:0;">
+                <div class="lb-name">${esc(u.name)} ${isMe ? '<span class="text-emerald">(Tú)</span>' : ''}</div>
+                <div class="lb-sub">🏆 ${u.wins} victoria(s) · ${u.days} día(s) · Media ${avg.toLocaleString()}</div>
+              </div>
+            </div>
+            <div class="lb-right">
+              <div class="mono text-amber" style="font-weight:900; font-size:14.5px;">${u.total.toLocaleString()}</div>
+              <div class="muted" style="font-size:11px;">${diff}</div>
+            </div>
+          </div>`;
+      }).join('');
+    }
+
+    window.copyGroupInvite = () => {
+      if (!activeGroupCode) return;
+      const url = `${window.location.origin}${window.location.pathname}?grupo=${activeGroupCode}`;
+      copyTextSafe(url, `Enlace de invitación copiado (${activeGroupCode})`);
+    };
+
+    window.sendGroupChat = async () => {
+      if (!db || !currentUser || !activeGroupCode) return;
+      const inp = document.getElementById('gd-chat-input');
+      const text = inp.value.trim();
+      if (!text) return;
+      inp.value = '';
+      try {
+        await addDoc(collection(db, 'groups', activeGroupCode, 'chat'), {
+          uid: currentUser.uid, user: userProfile.name, text, createdAt: Date.now()
+        });
+      } catch (e) { showToast('No se pudo enviar el mensaje'); }
+    };
+
+    // ==================== GOOGLE STREET VIEW (INSTANCIA ÚNICA 0 €) ====================
     function loadGoogleMapsSdk(apiKey) {
       return new Promise((resolve, reject) => {
-        if (window.google && window.google.maps && gsvSdkLoaded && loadedGsvKey === apiKey) return resolve();
+        if (window.google && window.google.maps && gsvSdkLoaded) return resolve();
+        if (!apiKey || !apiKey.startsWith('AIza')) return reject(new Error('Falta clave de Google Street View'));
         const existing = document.getElementById('gsv-sdk-script');
         if (existing) existing.remove();
         window._gsvAuthFail = false;
         window.gm_authFailure = () => { window._gsvAuthFail = true; };
-
-        const script = document.createElement('script');
-        script.id = 'gsv-sdk-script';
-        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}`;
-        script.async = true;
-        script.onload = () => {
+        window.__gsvInit = () => {
           setTimeout(() => {
             if (window._gsvAuthFail || !window.google || !window.google.maps) {
-              gsvSdkLoaded = false;
-              reject(new Error('Clave rechazada. Verifica Maps JavaScript API, restricciones de dominio y facturación en Google Cloud.'));
+              reject(new Error('Clave rechazada por Google Maps'));
             } else {
               gsvSdkLoaded = true;
-              loadedGsvKey = apiKey;
               gsvService = new google.maps.StreetViewService();
               resolve();
             }
-          }, 350);
+          }, 250);
         };
-        script.onerror = () => reject(new Error('No se pudo cargar el SDK de Google Maps.'));
+        const script = document.createElement('script');
+        script.id = 'gsv-sdk-script';
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(apiKey)}&callback=__gsvInit`;
+        script.async = true;
+        script.onerror = () => reject(new Error('No se pudo cargar Google Maps'));
         document.head.appendChild(script);
       });
     }
 
     function ensureSingleGsvPanorama(moveMode) {
+      const opts = {
+        addressControl: false, // Nunca revelar país/ciudad arriba
+        showRoadLabels: true,  // Carteles de calles y carreteras visibles
+        panControl: false,
+        zoomControl: false,
+        fullscreenControl: false,
+        motionTracking: false,
+        motionTrackingControl: false,
+        enableCloseButton: false,
+        streetViewControl: false,
+        linksControl: moveMode === 'move',
+        clickToGo: moveMode === 'move',
+        scrollwheel: moveMode !== 'nmpz'
+      };
       if (!gsvPanorama) {
-        gsvPanorama = new google.maps.StreetViewPanorama(document.getElementById('gsv-container'), {
-          addressControl: gsvAddressControl,
-          showRoadLabels: gsvShowRoadLabels,
-          panControl: false,
-          zoomControl: false,
-          fullscreenControl: false,
-          motionTracking: false,
-          motionTrackingControl: false,
-          enableCloseButton: false,
-          streetViewControl: false,
-          linksControl: moveMode === 'move',
-          clickToGo: moveMode === 'move',
-          scrollwheel: moveMode !== 'nmpz'
-        });
-        gsvInstancesCreated = 1;
-        document.getElementById('gsv-instance-counter').textContent = String(gsvInstancesCreated);
-
+        gsvPanorama = new google.maps.StreetViewPanorama(document.getElementById('gsv-container'), opts);
         gsvPanorama.addListener('pov_changed', () => {
           const pov = gsvPanorama.getPov();
           if (pov && typeof pov.heading === 'number') updateCompass(pov.heading);
         });
-        gsvPanorama.addListener('pano_changed', () => {
-          if (activeGame && activeGame.currentRound) activeGame.currentRound.steps = (activeGame.currentRound.steps || 0) + 1;
-        });
       } else {
-        gsvPanorama.setOptions({
-          addressControl: gsvAddressControl,
-          showRoadLabels: gsvShowRoadLabels,
-          linksControl: moveMode === 'move',
-          clickToGo: moveMode === 'move',
-          scrollwheel: moveMode !== 'nmpz'
-        });
+        gsvPanorama.setOptions(opts);
       }
       return gsvPanorama;
     }
 
-    function getOutdoorPanorama(lat, lng, radius = 50000) {
+    function getOutdoorPanorama(lat, lng, radius = 15000) {
       return new Promise((resolve, reject) => {
         if (!gsvService) gsvService = new google.maps.StreetViewService();
         gsvService.getPanorama({
@@ -1677,11 +1796,7 @@
           source: google.maps.StreetViewSource.OUTDOOR
         }, (data, status) => {
           if (status === 'OK' && data && data.location && data.location.pano) {
-            resolve({
-              panoId: data.location.pano,
-              lat: data.location.latLng.lat(),
-              lng: data.location.latLng.lng()
-            });
+            resolve({ panoId: data.location.pano, lat: data.location.latLng.lat(), lng: data.location.latLng.lng() });
           } else {
             reject(new Error(status || 'ZERO_RESULTS'));
           }
@@ -1689,120 +1804,28 @@
       });
     }
 
-    window.selectEnginePref = (pref) => {
-      SFX.click();
-      enginePref = pref;
-      try { localStorage.setItem('geostreet_engine_pref', pref); } catch (e) {}
-      syncEngineModalUI();
+    window.saveLocalGsvKey = () => {
+      const v = document.getElementById('gsv-key-input').value.trim();
+      if (!v.startsWith('AIza')) return showToast('Debe empezar por AIza...');
+      gsvApiKey = v;
+      try { localStorage.setItem('geostreet_gsv_key', v); } catch (e) {}
+      closeModal('modal-engine');
       updateEngineBadge();
+      showToast('Clave guardada');
     };
 
-    function syncEngineModalUI() {
-      ['gsv', 'mly', 'demo'].forEach(k => {
-        document.getElementById(`eng-opt-${k}`).classList.toggle('active', enginePref === k);
-        document.getElementById(`eng-panel-${k}`).classList.toggle('hidden', enginePref !== k);
-      });
-      const usingDefault = hasDefaultGsvKey && gsvApiKey === DEFAULT_GSV_API_KEY;
-      const gsvInput = document.getElementById('gsv-key-input');
-      const gsvMsg = document.getElementById('gsv-key-msg');
-      gsvInput.value = usingDefault ? '' : gsvApiKey;
-      gsvInput.placeholder = hasDefaultGsvKey ? 'Clave integrada activa (opcional: pega otra AIza...)' : 'AIzaSy...';
-      if (usingDefault) {
-        gsvMsg.innerHTML = '<span class="text-emerald">✅ Clave integrada activa para todos los jugadores.</span>';
-      }
-      document.getElementById('mly-token-input').value = mlyToken;
-      document.getElementById('gsv-opt-roadlabels').checked = gsvShowRoadLabels;
-      document.getElementById('gsv-opt-address').checked = gsvAddressControl;
-      document.getElementById('gsv-instance-counter').textContent = String(gsvInstancesCreated);
+    function updateEngineBadge() {
+      const hide = HIDE_ENGINE_CONFIG && hasDefaultGsvKey;
+      document.getElementById('topbar-engine-pill').classList.toggle('hidden', hide);
+      const dot = document.getElementById('engine-dot');
+      const txt = document.getElementById('engine-status-text');
+      if (gsvApiKey.startsWith('AIza')) { dot.className = 'pill-dot gsv'; txt.textContent = 'Google SV'; }
+      else { dot.className = 'pill-dot'; txt.textContent = 'Sin clave'; }
     }
 
-    window.testAndSaveGsvKey = async () => {
-      const inp = document.getElementById('gsv-key-input');
-      const msg = document.getElementById('gsv-key-msg');
-      const val = inp.value.trim() || (hasDefaultGsvKey ? DEFAULT_GSV_API_KEY : '');
-      if (!val || !val.startsWith('AIza')) {
-        msg.innerHTML = '<span class="text-rose">La clave debe empezar por AIza...</span>';
-        return;
-      }
-      msg.innerHTML = '<span class="muted">Probando conexión con Google Street View...</span>';
-      try {
-        await loadGoogleMapsSdk(val);
-        await getOutdoorPanorama(43.3183, -1.9812, 5000);
-        gsvApiKey = val;
-        enginePref = 'gsv';
-        try {
-          if (val !== DEFAULT_GSV_API_KEY) localStorage.setItem('geostreet_gsv_key', val);
-          else localStorage.removeItem('geostreet_gsv_key');
-          localStorage.setItem('geostreet_engine_pref', 'gsv');
-        } catch (e) {}
-        updateEngineBadge();
-        syncEngineModalUI();
-        msg.innerHTML = '<span class="text-emerald">✅ Clave válida y Google Street View conectado.</span>';
-        showToast('Google Street View activado');
-      } catch (e) {
-        msg.innerHTML = `<span class="text-rose">❌ ${e.message || 'No se pudo validar la clave.'}</span>`;
-      }
-    };
-
-    window.updateGsvDisplayOptions = () => {
-      SFX.click();
-      gsvShowRoadLabels = document.getElementById('gsv-opt-roadlabels').checked;
-      gsvAddressControl = document.getElementById('gsv-opt-address').checked;
-      try {
-        localStorage.setItem('geostreet_gsv_roadlabels', String(gsvShowRoadLabels));
-        localStorage.setItem('geostreet_gsv_address', String(gsvAddressControl));
-      } catch (e) {}
-      if (gsvPanorama) {
-        gsvPanorama.setOptions({
-          showRoadLabels: gsvShowRoadLabels,
-          addressControl: gsvAddressControl
-        });
-      }
-      showToast('Opciones de Street View actualizadas');
-    };
-
-    window.clearGsvKey = () => {
-      try { localStorage.removeItem('geostreet_gsv_key'); } catch (e) {}
-      document.getElementById('gsv-key-input').value = '';
-      if (hasDefaultGsvKey) {
-        gsvApiKey = DEFAULT_GSV_API_KEY;
-        document.getElementById('gsv-key-msg').innerHTML = '<span class="muted">Clave personalizada borrada; se sigue usando la integrada del juego.</span>';
-      } else {
-        gsvApiKey = '';
-        document.getElementById('gsv-key-msg').textContent = 'Clave eliminada.';
-      }
-      updateEngineBadge();
-    };
-
-    window.saveMlyToken = () => {
-      const val = document.getElementById('mly-token-input').value.trim();
-      const msg = document.getElementById('mly-token-msg');
-      if (!val.startsWith('MLY|')) {
-        msg.innerHTML = '<span class="text-rose">El token debe empezar por MLY|</span>';
-        return;
-      }
-      mlyToken = val;
-      enginePref = 'mly';
-      try {
-        localStorage.setItem('geostreet_mly_token', val);
-        localStorage.setItem('geostreet_engine_pref', 'mly');
-      } catch (e) {}
-      updateEngineBadge();
-      msg.innerHTML = '<span class="text-emerald">✅ Token de Mapillary guardado.</span>';
-      showToast('Mapillary 360° activado');
-    };
-
-    window.clearMlyToken = () => {
-      mlyToken = '';
-      try { localStorage.removeItem('geostreet_mly_token'); } catch (e) {}
-      document.getElementById('mly-token-input').value = '';
-      updateEngineBadge();
-    };
-
-    // ==================== LOBBY: MAPAS, PERFIL, DIARIO, GRUPOS, CREADOR ====================
+    // ==================== MAPAS, PERFIL Y CREADOR ====================
     function renderMapsGrid() {
-      const grid = document.getElementById('maps-grid');
-      grid.innerHTML = MAPS.map(m => `
+      document.getElementById('maps-grid').innerHTML = MAPS.map(m => `
         <button class="map-chip ${m.id === selectedMapId ? 'selected' : ''}" onclick="selectMap('${m.id}')">
           <span class="emoji">${m.emoji}</span>
           <span class="name">${m.name}</span>
@@ -1814,130 +1837,30 @@
     }
     window.selectMap = (id) => { SFX.click(); selectedMapId = id; renderMapsGrid(); };
 
-    window.signInGoogle = async () => {
-      if (auth && window._fb) {
-        try {
-          const res = await window._fb.signInWithPopup(auth, new window._fb.GoogleAuthProvider());
-          userProfile.name = res.user.displayName || 'Jugador Google';
-          document.getElementById('auth-btn').textContent = `👤 ${userProfile.name}`;
-          showToast(`Bienvenido, ${userProfile.name}`);
-          closeModal('modal-auth');
-          return;
-        } catch (e) {}
-      }
-      showToast('Perfil local activo (Google Auth requiere dominio autorizado)');
-    };
-
-    window.saveGuestName = () => {
-      const n = document.getElementById('guest-name-input').value.trim();
-      if (!n) return;
-      userProfile.name = n;
-      document.getElementById('auth-btn').textContent = `👤 ${n}`;
-      showToast(`Nombre guardado: ${n}`);
-      closeModal('modal-auth');
-      renderProfile();
-    };
-
     function renderProfile() {
-      const lvl = Math.floor(userProfile.xp / 1000) + 1;
+      const lvl = Math.floor((userProfile.xp || 0) / 1000) + 1;
+      document.getElementById('profile-avatar-wrap').innerHTML = renderAvatarHtml(userProfile.photo, userProfile.name, 'avatar-sm');
       document.getElementById('profile-name').textContent = userProfile.name;
-      document.getElementById('profile-meta').textContent = `Nivel ${lvl} · ${userProfile.xp} XP · ELO ${userProfile.elo} (${getDivision(userProfile.elo)})`;
-      document.getElementById('stat-games').textContent = userProfile.games;
-      document.getElementById('stat-best').textContent = userProfile.bestScore.toLocaleString();
-      document.getElementById('stat-elo').textContent = userProfile.elo;
-      document.getElementById('stat-daily').textContent = userProfile.dailyStreak;
+      document.getElementById('profile-meta').textContent = `Nivel ${lvl} · ${userProfile.xp || 0} XP · ${currentUser ? 'Cuenta Google conectada' : 'Modo Invitado (solo Modo Libre)'}`;
+      document.getElementById('stat-games').textContent = userProfile.games || 0;
+      document.getElementById('stat-best').textContent = (userProfile.bestScore || 0).toLocaleString();
+      document.getElementById('stat-daily-count').textContent = userProfile.dailyCount || 0;
+      document.getElementById('stat-daily-streak').textContent = userProfile.dailyStreak || 0;
 
       const allAch = [
-        { id: 'first', icon: '🎯', title: 'Primera partida', desc: 'Completa una partida.' },
-        { id: 'score18k', icon: '🌟', title: 'Maestro Geógrafo', desc: 'Supera 18.000 pts en 5 rondas.' },
-        { id: 'perfect', icon: '💎', title: '5.000 Exactos', desc: 'Consigue 5.000 puntos en una ronda.' }
+        { id: 'first', icon: '🎯', title: 'Primera partida', desc: 'Completa una partida completa.' },
+        { id: 'daily1', icon: '📅', title: 'Primer Reto Diario', desc: 'Completa un Reto Diario oficial.' },
+        { id: 'score20k', icon: '🌟', title: 'Élite 20.000+', desc: 'Supera 20.000 puntos en 5 rondas.' },
+        { id: 'perfect', icon: '💎', title: '5.000 Exactos', desc: 'Clava una ubicación con 5.000 puntos.' }
       ];
+      const owned = userProfile.achievements || [];
       document.getElementById('achievements-list').innerHTML = allAch.map(a => {
-        const ok = userProfile.achievements.includes(a.id);
+        const ok = owned.includes(a.id);
         return `<div class="list-item" style="opacity:${ok ? 1 : 0.45}">
           <div><strong>${a.icon} ${a.title}</strong><div class="muted" style="font-size:12px;">${a.desc}</div></div>
           <span class="pill">${ok ? '✓ Logrado' : '🔒'}</span>
         </div>`;
       }).join('');
-    }
-
-    window.renderDailyTab = () => {
-      const today = getTodayUTC();
-      document.getElementById('daily-date-label').textContent = today;
-      const sel = document.getElementById('daily-filter-group');
-      const prev = sel.value;
-      sel.innerHTML = '<option value="all">Global</option>' + groupsData.map(g => `<option value="${g.code}">${g.name}</option>`).join('');
-      sel.value = prev || 'all';
-
-      const played = userProfile.lastDailyUTC === today;
-      const btn = document.getElementById('daily-play-btn');
-      btn.textContent = played ? '✓ Completado hoy (Repetir práctica)' : '▶ Jugar Reto de Hoy';
-
-      const lb = document.getElementById('daily-leaderboard');
-      const list = [...dailyScores].sort((a, b) => b.score - a.score);
-      lb.innerHTML = list.length ? list.map((s, i) => `
-        <div class="list-item"><strong>#${i + 1} ${s.name}</strong><span class="mono text-emerald">${s.score.toLocaleString()} pts</span></div>
-      `).join('') : '<div class="muted" style="font-size:13px;">Aún no hay puntuaciones hoy.</div>';
-    };
-
-    window.createGroup = () => {
-      const name = document.getElementById('new-group-name').value.trim();
-      if (!name) return showToast('Escribe un nombre');
-      const code = Math.random().toString(36).substring(2, 8).toUpperCase();
-      groupsData.push({ code, name, seed: `${code}-${getTodayUTC()}`, scores: [], chat: [{ user: 'Sistema', text: `Grupo ${name} creado.` }] });
-      document.getElementById('new-group-name').value = '';
-      showToast(`Grupo creado · Código: ${code}`);
-      renderGroups();
-    };
-
-    window.joinGroup = () => {
-      const code = document.getElementById('join-group-code').value.trim().toUpperCase();
-      if (code.length < 4) return showToast('Código inválido');
-      if (!groupsData.find(g => g.code === code)) {
-        groupsData.push({ code, name: `Liga ${code}`, seed: `${code}-${getTodayUTC()}`, scores: [], chat: [] });
-      }
-      document.getElementById('join-group-code').value = '';
-      showToast(`Unido a ${code}`);
-      renderGroups();
-    };
-
-    window.openGroupDetail = (code) => {
-      activeGroupCode = code;
-      const g = groupsData.find(x => x.code === code);
-      if (!g) return;
-      document.getElementById('group-detail-card').classList.remove('hidden');
-      document.getElementById('gd-name').textContent = g.name;
-      document.getElementById('gd-code').textContent = g.code;
-      document.getElementById('gd-scores').innerHTML = g.scores.length
-        ? [...g.scores].sort((a, b) => b.score - a.score).map((s, i) => `<div class="list-item"><span>#${i + 1} ${s.name}</span><strong class="mono text-emerald">${s.score.toLocaleString()} pts</strong></div>`).join('')
-        : '<div class="muted" style="font-size:12.5px;">Nadie ha jugado el reto de hoy aún.</div>';
-      document.getElementById('gd-chat').innerHTML = g.chat.map(c => `<div style="font-size:12.5px; margin-bottom:4px;"><strong class="text-blue">${c.user}:</strong> ${c.text}</div>`).join('');
-    };
-
-    window.sendGroupChat = () => {
-      const inp = document.getElementById('gd-chat-input');
-      const txt = inp.value.trim();
-      const g = groupsData.find(x => x.code === activeGroupCode);
-      if (!txt || !g) return;
-      g.chat.push({ user: userProfile.name, text: txt });
-      inp.value = '';
-      openGroupDetail(activeGroupCode);
-    };
-
-    window.playActiveGroup = () => {
-      const g = groupsData.find(x => x.code === activeGroupCode);
-      if (!g) return;
-      startGame({ type: 'group', groupCode: g.code, mapId: 'world', seed: g.seed, moveMode: 'move', timerSec: 120 });
-    };
-
-    function renderGroups() {
-      const box = document.getElementById('groups-list');
-      box.innerHTML = groupsData.length ? groupsData.map(g => `
-        <div class="list-item">
-          <div><strong>${g.name}</strong> <span class="pill mono">${g.code}</span></div>
-          <button class="btn btn-sm btn-blue" onclick="openGroupDetail('${g.code}')">Abrir</button>
-        </div>
-      `).join('') : '<div class="muted" style="font-size:13px;">Crea un grupo o únete con un código.</div>';
     }
 
     function initCreatorMap() {
@@ -1946,7 +1869,7 @@
       L.tileLayer(TILE_LAYERS.osm, { maxZoom: 19 }).addTo(creatorMap);
       creatorMap.on('click', (e) => {
         SFX.pin();
-        customPins.push({ name: `Punto #${customPins.length + 1}`, country: 'XX', lat: e.latlng.lat, lng: e.latlng.lng, img: LOCATIONS[0].img });
+        customPins.push({ name: `Punto #${customPins.length + 1}`, country: 'XX', lat: e.latlng.lat, lng: e.latlng.lng, spread: 0.005 });
         customMarkers.push(L.marker([e.latlng.lat, e.latlng.lng]).addTo(creatorMap));
         document.getElementById('creator-count').textContent = `${customPins.length} ubicaciones marcadas`;
       });
@@ -1959,46 +1882,107 @@
     };
     window.playCustomMap = () => {
       if (customPins.length < 3) return showToast('Marca al menos 3 ubicaciones en el mapa');
-      startGame({ type: 'custom', mapId: 'world', customLocations: [...customPins], moveMode: 'move', timerSec: 120 });
+      startGame({ type: 'custom', isOfficial: false, mapId: 'world', customLocations: [...customPins], moveMode: 'move', timerSec: 150 });
     };
 
-    // ==================== INICIAR MODOS DE JUEGO ====================
+    // ==================== SELECCIÓN DE UBICACIONES (MASIVA Y SIN REPETICIONES) ====================
     function pickLocations(mapId, count, seedStr = null) {
       let pool = LOCATIONS.filter(l => l.regions.includes(mapId));
       if (pool.length < count) pool = [...LOCATIONS];
-      const rng = seedStr ? seededRandom(seedStr) : Math.random;
-      const arr = [...pool];
-      for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(rng() * (i + 1));
-        [arr[i], arr[j]] = [arr[j], arr[i]];
+
+      if (seedStr) {
+        const rng = seededRandom(seedStr);
+        const arr = [...pool];
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr.slice(0, count).map((l, idx) => {
+          const rRng = seededRandom(`${seedStr}-POS-${idx}`);
+          const targetLat = l.lat + (rRng() - 0.5) * 2 * (l.spread || 0.05);
+          const targetLng = l.lng + (rRng() - 0.5) * 2 * (l.spread || 0.05);
+          const heading = Math.floor(rRng() * 360);
+          return { ...l, targetLat, targetLng, initHeading: heading };
+        });
       }
-      return arr.slice(0, count).map(l => ({ ...l }));
+
+      // Modo Libre: evitar repetir zonas recientes en la sesión
+      let fresh = pool.filter(l => !freePlaySeenNames.has(l.name));
+      if (fresh.length < count) { freePlaySeenNames.clear(); fresh = [...pool]; }
+      for (let i = fresh.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [fresh[i], fresh[j]] = [fresh[j], fresh[i]];
+      }
+      return fresh.slice(0, count).map(l => {
+        freePlaySeenNames.add(l.name);
+        const targetLat = l.lat + (Math.random() - 0.5) * 2 * (l.spread || 0.05);
+        const targetLng = l.lng + (Math.random() - 0.5) * 2 * (l.spread || 0.05);
+        return { ...l, targetLat, targetLng, initHeading: Math.floor(Math.random() * 360) };
+      });
     }
 
-    window.startClassicGame = () => startGame({ type: 'classic', mapId: selectedMapId, moveMode: document.getElementById('cfg-move').value, timerSec: parseInt(document.getElementById('cfg-timer').value, 10) || 0 });
-    window.startDailyChallenge = () => startGame({ type: 'daily', mapId: 'world', seed: `DAILY-${getTodayUTC()}`, moveMode: 'move', timerSec: 120 });
-    window.startDuelGame = (botName, botSkill) => { closeModal('modal-duel'); startGame({ type: 'duel', mapId: 'world', moveMode: 'move', timerSec: 90, playerHp: 6000, botHp: 6000, botName, botSkill }); };
-    window.startStreakGame = () => startGame({ type: 'streak', mapId: 'world', moveMode: 'move', timerSec: 0, streak: 0 });
-    window.startSurvivalGame = () => startGame({ type: 'survival', mapId: 'world', moveMode: 'move', timerSec: 90, kmLeft: 5000 });
+    // ==================== LANZADORES DE MODOS ====================
+    window.launchDailyFromUI = () => {
+      if (!currentUser) { openModal('modal-daily-auth'); return; }
+      const isOfficial = !todayOfficialScore;
+      startDailyChallenge(isOfficial);
+    };
+
+    window.startDailyChallenge = (isOfficial = false) => {
+      const today = getTodayUTC();
+      const saved = isOfficial ? getSavedOfficialProgress() : null;
+      startGame({
+        type: 'daily',
+        isOfficial: Boolean(isOfficial && currentUser && !todayOfficialScore),
+        mapId: 'world',
+        seed: `GEOSTREET-DAILY-${today}`,
+        moveMode: 'move',
+        timerSec: 150, // 2 minutos y 30 segundos por ronda
+        resumeData: saved
+      });
+    };
+
+    window.startClassicGame = () => startGame({
+      type: 'classic', isOfficial: false, mapId: selectedMapId,
+      moveMode: document.getElementById('cfg-move').value,
+      timerSec: parseInt(document.getElementById('cfg-timer').value, 10) || 0
+    });
+
+    window.startDuelGame = (botName, botSkill) => {
+      closeModal('modal-duel');
+      startGame({ type: 'duel', isOfficial: false, mapId: 'world', moveMode: 'move', timerSec: 120, playerHp: 6000, botHp: 6000, botName, botSkill });
+    };
+
+    window.startStreakGame = () => startGame({ type: 'streak', isOfficial: false, mapId: 'world', moveMode: 'move', timerSec: 0, streak: 0 });
+    window.startSurvivalGame = () => startGame({ type: 'survival', isOfficial: false, mapId: 'world', moveMode: 'move', timerSec: 120, kmLeft: 5000 });
     window.startPassPlayGame = () => {
       const names = document.getElementById('passplay-players-input').value.split(',').map(s => s.trim()).filter(Boolean).slice(0, 8);
       if (names.length < 2) return showToast('Añade al menos 2 jugadores');
       closeModal('modal-passplay');
-      startGame({ type: 'passplay', mapId: selectedMapId, moveMode: document.getElementById('cfg-move').value, timerSec: parseInt(document.getElementById('cfg-timer').value, 10) || 0, players: names.map(n => ({ name: n, score: 0 })), turnIdx: 0 });
+      startGame({
+        type: 'passplay', isOfficial: false, mapId: selectedMapId,
+        moveMode: document.getElementById('cfg-move').value,
+        timerSec: parseInt(document.getElementById('cfg-timer').value, 10) || 0,
+        players: names.map(n => ({ name: n, score: 0 })), turnIdx: 0
+      });
     };
 
     async function startGame(opts) {
       SFX.click();
       const mapObj = MAPS.find(m => m.id === opts.mapId) || MAPS[0];
-      const totalRounds = opts.customLocations ? opts.customLocations.length : ((opts.type === 'duel' || opts.type === 'streak' || opts.type === 'survival') ? 20 : 5);
+      const totalRounds = opts.customLocations ? opts.customLocations.length : (['duel', 'streak', 'survival'].includes(opts.type) ? 30 : 5);
+      const rounds = opts.customLocations
+        ? opts.customLocations.map(c => ({ ...c, targetLat: c.lat, targetLng: c.lng, initHeading: 0 }))
+        : pickLocations(opts.mapId, totalRounds, opts.seed || null);
+
       activeGame = {
         ...opts,
         maxDist: mapObj.maxDist,
-        mapName: opts.customLocations ? 'Mapa Personalizado' : mapObj.name,
-        rounds: opts.customLocations ? opts.customLocations : pickLocations(opts.mapId, totalRounds, opts.seed || null),
-        roundIdx: 0,
-        totalScore: 0,
-        history: []
+        mapName: opts.type === 'daily' ? `Reto Diario ${formatDateEs(getTodayUTC())}` : (opts.customLocations ? 'Mapa Personalizado' : mapObj.name),
+        rounds,
+        roundIdx: opts.resumeData ? opts.resumeData.roundIdx : 0,
+        totalScore: opts.resumeData ? opts.resumeData.totalScore : 0,
+        history: opts.resumeData ? [...opts.resumeData.history] : []
       };
 
       document.getElementById('screen-home').classList.remove('active');
@@ -2006,7 +1990,19 @@
       document.getElementById('round-result-overlay').classList.add('hidden');
       document.getElementById('final-summary-overlay').classList.add('hidden');
       document.getElementById('duel-hud').classList.toggle('hidden', opts.type !== 'duel');
-      document.getElementById('hud-map-label').textContent = activeGame.mapName;
+
+      const modeBadge = document.getElementById('hud-mode-badge');
+      if (activeGame.isOfficial) {
+        modeBadge.textContent = '🏆 Oficial';
+        modeBadge.className = 'text-amber';
+        document.getElementById('exit-modal-msg').textContent = 'Tu progreso de rondas ya completadas del Reto Diario quedará guardado para que puedas continuar hoy.';
+      } else {
+        modeBadge.textContent = activeGame.type === 'daily' ? 'Práctica' : 'Libre';
+        modeBadge.className = 'text-blue';
+        document.getElementById('exit-modal-msg').textContent = 'Se perderá el progreso de la partida actual.';
+      }
+
+      if (activeGame.isOfficial) saveOfficialProgress();
 
       initCompass();
       initGuessMapSafe();
@@ -2020,9 +2016,16 @@
       document.getElementById('screen-game').classList.remove('active');
       document.getElementById('screen-home').classList.add('active');
       activeGame = null;
+      updateDailyButtonsUI();
     };
 
-    // ==================== CARGAR RONDA (GOOGLE SV -> MAPILLARY -> DEMO) ====================
+    window.goToGroupsFromSummary = () => {
+      exitToHome();
+      switchTab('groups', document.getElementById('tab-btn-groups'));
+      if (myGroups.length && !activeGroupCode) openGroupDetail(myGroups[0].code);
+    };
+
+    // ==================== CARGAR RONDA ====================
     async function loadRound() {
       if (!activeGame) return;
       clearInterval(roundTimerId);
@@ -2030,15 +2033,13 @@
 
       const r = activeGame.rounds[activeGame.roundIdx];
       activeGame.currentRound = r;
-      r.steps = 0;
 
       const loader = document.getElementById('round-loader');
       loader.classList.remove('hidden');
       document.getElementById('round-loader-text').textContent = activeGame.type === 'passplay'
         ? `Turno de ${activeGame.players[activeGame.turnIdx].name}...`
-        : `Cargando ronda ${activeGame.roundIdx + 1}...`;
+        : `Buscando calle real · Ronda ${activeGame.roundIdx + 1}...`;
 
-      // Reset chincheta
       guessCoords = null;
       updateOpenMapBtn();
       if (guessMarker && guessMap) { guessMap.removeLayer(guessMarker); guessMarker = null; }
@@ -2047,7 +2048,6 @@
       cbtn.disabled = true;
       cbtn.textContent = 'TOCA EN EL MAPA PARA COLOCAR TU CHINCHETA';
 
-      // HUD
       document.getElementById('hud-round').textContent = ['duel', 'streak', 'survival'].includes(activeGame.type) ? `R${activeGame.roundIdx + 1}` : `${activeGame.roundIdx + 1}/${activeGame.rounds.length}`;
       document.getElementById('hud-score').textContent = activeGame.type === 'streak' ? `🔥 ${activeGame.streak}` : (activeGame.type === 'survival' ? `${Math.round(activeGame.kmLeft)} km` : activeGame.totalScore.toLocaleString());
       if (activeGame.type === 'duel') updateDuelHud();
@@ -2056,18 +2056,19 @@
       document.getElementById('reset-zoom-btn').classList.add('hidden');
 
       let loaded = false;
-
-      // 1. GOOGLE STREET VIEW (Instancia única reutilizada)
-      if (enginePref === 'gsv' && gsvApiKey) {
+      if (gsvApiKey.startsWith('AIza')) {
         try {
           await loadGoogleMapsSdk(gsvApiKey);
           let found = null;
-          for (let attempt = 0; attempt < 8; attempt++) {
-            const jitter = attempt === 0 ? 0 : 0.04 * attempt;
-            try {
-              found = await getOutdoorPanorama(r.lat + (Math.random() - 0.5) * jitter, r.lng + (Math.random() - 0.5) * jitter, 50000);
-              break;
-            } catch (e) {}
+          // Búsqueda determinista por radios crecientes desde el punto objetivo, y fallback al centro de la zona
+          const probes = [
+            [r.targetLat, r.targetLng, 6000],
+            [r.targetLat, r.targetLng, 20000],
+            [r.lat, r.lng, 10000],
+            [r.lat, r.lng, 45000]
+          ];
+          for (const [pLat, pLng, rad] of probes) {
+            try { found = await getOutdoorPanorama(pLat, pLng, rad); break; } catch (e) {}
           }
           if (found) {
             r.actualLat = found.lat;
@@ -2076,63 +2077,27 @@
             r.engine = 'gsv';
 
             document.getElementById('demo-viewer').classList.add('hidden');
-            document.getElementById('mly-container').classList.add('hidden');
             document.getElementById('gsv-container').classList.remove('hidden');
 
             const pano = ensureSingleGsvPanorama(activeGame.moveMode);
             pano.setPano(found.panoId);
-            pano.setPov({ heading: Math.floor(Math.random() * 360), pitch: 0 });
+            pano.setPov({ heading: r.initHeading || 0, pitch: 0 });
             pano.setZoom(1);
-            document.getElementById('hud-engine-badge').textContent = '🌐 Google SV';
             loaded = true;
           }
         } catch (e) {
-          showToast('Google SV falló; usando Modo Demo');
+          showToast('Error cargando Google Street View');
         }
       }
 
-      // 2. MAPILLARYJS v4
-      if (!loaded && enginePref === 'mly' && mlyToken && typeof mapillary !== 'undefined') {
-        try {
-          const d = 0.025;
-          const url = `https://graph.mapillary.com/images?access_token=${encodeURIComponent(mlyToken)}&fields=id,computed_geometry,is_pano&bbox=${r.lng - d},${r.lat - d},${r.lng + d},${r.lat + d}&is_pano=true&limit=8`;
-          const data = await (await fetch(url)).json();
-          if (data.data && data.data.length) {
-            const img = data.data[0];
-            r.actualLat = img.computed_geometry?.coordinates?.[1] ?? r.lat;
-            r.actualLng = img.computed_geometry?.coordinates?.[0] ?? r.lng;
-            r.imageId = img.id;
-            r.engine = 'mly';
-
-            document.getElementById('gsv-container').classList.add('hidden');
-            document.getElementById('demo-viewer').classList.add('hidden');
-            document.getElementById('mly-container').classList.remove('hidden');
-
-            if (!mlyViewer) {
-              mlyViewer = new mapillary.Viewer({ accessToken: mlyToken, container: 'mly-container', imageId: img.id, component: { cover: false, bearing: false, attribution: false } });
-              mlyViewer.on('bearing', (e) => updateCompass(e.bearing));
-            } else {
-              await mlyViewer.moveTo(img.id);
-            }
-            document.getElementById('hud-engine-badge').textContent = '🧭 Mapillary';
-            loaded = true;
-          }
-        } catch (e) {}
-      }
-
-      // 3. MODO DEMO PANORÁMICO
       if (!loaded) {
         r.actualLat = r.lat;
         r.actualLng = r.lng;
         r.engine = 'demo';
         document.getElementById('gsv-container').classList.add('hidden');
-        document.getElementById('mly-container').classList.add('hidden');
         document.getElementById('demo-viewer').classList.remove('hidden');
-        document.getElementById('hud-engine-badge').textContent = '🖼️ Demo';
         demoPanX = 0; demoPanY = 0; demoZoom = 1.0;
-        const img = document.getElementById('demo-image');
-        img.src = r.img;
-        img.onerror = () => { img.src = 'https://placehold.co/1600x900/131B2E/10B981?text=Vista+Panoramica+360'; };
+        document.getElementById('demo-image').src = 'https://placehold.co/1600x900/131B2E/10B981?text=Configura+tu+clave+de+Google+Street+View';
         applyDemoTransform(false);
       }
 
@@ -2148,7 +2113,7 @@
       timeLeft = activeGame.timerSec;
       const draw = () => {
         txt.textContent = `${String(Math.floor(timeLeft / 60)).padStart(2, '0')}:${String(timeLeft % 60).padStart(2, '0')}`;
-        txt.style.color = timeLeft <= 10 ? 'var(--rose)' : '#fff';
+        txt.style.color = timeLeft <= 15 ? 'var(--rose)' : '#fff';
       };
       draw();
       roundTimerId = setInterval(() => {
@@ -2159,105 +2124,46 @@
       }, 1000);
     }
 
-    // ==================== ZOOM PELLIZCANDO (PINCH-TO-ZOOM) Y CONTROLES ====================
+    // ==================== ZOOM, BRÚJULA Y CONTROLES ====================
     function showZoomPill(z) {
       const pill = document.getElementById('zoom-pill');
-      pill.textContent = `${z.toFixed(1)}x`;
-      pill.classList.add('show');
+      pill.textContent = `${z.toFixed(1)}x`; pill.classList.add('show');
       clearTimeout(zoomPillTimer);
       zoomPillTimer = setTimeout(() => pill.classList.remove('show'), 900);
       document.getElementById('reset-zoom-btn').classList.toggle('hidden', z <= 1.05);
     }
-
     function applyDemoTransform(notify = false) {
-      const maxX = 420 * demoZoom, maxY = 220 * demoZoom;
-      demoPanX = Math.max(-maxX, Math.min(maxX, demoPanX));
-      demoPanY = Math.max(-maxY, Math.min(maxY, demoPanY));
       document.getElementById('demo-image').style.transform = `translate(${demoPanX}px, ${demoPanY}px) scale(${demoZoom})`;
-      updateCompass((-demoPanX * 0.45) % 360);
       if (notify) showZoomPill(demoZoom);
     }
-
-    const touchDist = (a, b) => Math.hypot(b.clientX - a.clientX, b.clientY - a.clientY);
-    const demoEl = document.getElementById('demo-viewer');
-
-    demoEl.addEventListener('mousedown', (e) => { if (!activeGame || activeGame.moveMode === 'nmpz') return; isDragging = true; lastX = e.clientX; lastY = e.clientY; });
-    window.addEventListener('mousemove', (e) => { if (!isDragging) return; demoPanX += e.clientX - lastX; demoPanY += e.clientY - lastY; lastX = e.clientX; lastY = e.clientY; applyDemoTransform(false); });
-    window.addEventListener('mouseup', () => { isDragging = false; });
-    demoEl.addEventListener('wheel', (e) => { if (!activeGame || activeGame.moveMode === 'nmpz') return; e.preventDefault(); demoZoom = Math.max(1.0, Math.min(4.5, demoZoom - e.deltaY * 0.0015)); applyDemoTransform(true); }, { passive: false });
-
-    demoEl.addEventListener('touchstart', (e) => {
-      if (!activeGame || activeGame.moveMode === 'nmpz') return;
-      if (e.touches.length === 1) {
-        const now = Date.now();
-        if (now - lastTapTs < 280) { e.preventDefault(); demoZoom = demoZoom > 1.4 ? 1.0 : 2.2; if (demoZoom === 1.0) { demoPanX = 0; demoPanY = 0; } applyDemoTransform(true); lastTapTs = 0; return; }
-        lastTapTs = now; isDragging = true; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY;
-      } else if (e.touches.length === 2) {
-        e.preventDefault(); isDragging = false; pinchStartDist = touchDist(e.touches[0], e.touches[1]); pinchStartZoom = demoZoom;
-      }
-    }, { passive: false });
-
-    demoEl.addEventListener('touchmove', (e) => {
-      if (!activeGame || activeGame.moveMode === 'nmpz') return;
-      if (e.touches.length === 1 && isDragging) {
-        e.preventDefault(); demoPanX += e.touches[0].clientX - lastX; demoPanY += e.touches[0].clientY - lastY; lastX = e.touches[0].clientX; lastY = e.touches[0].clientY; applyDemoTransform(false);
-      } else if (e.touches.length === 2 && pinchStartDist > 0) {
-        e.preventDefault();
-        const prevZ = demoZoom;
-        const nextZ = Math.max(1.0, Math.min(4.5, pinchStartZoom * (touchDist(e.touches[0], e.touches[1]) / pinchStartDist)));
-        const rect = demoEl.getBoundingClientRect();
-        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2 - (rect.left + rect.width / 2);
-        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2 - (rect.top + rect.height / 2);
-        const ratio = nextZ / prevZ;
-        demoPanX = midX - (midX - demoPanX) * ratio;
-        demoPanY = midY - (midY - demoPanY) * ratio;
-        demoZoom = nextZ;
-        applyDemoTransform(true);
-      }
-    }, { passive: false });
-    demoEl.addEventListener('touchend', (e) => { if (e.touches.length < 2) pinchStartDist = 0; if (e.touches.length === 0) isDragging = false; });
-
     window.adjustZoom = (delta) => {
       if (!activeGame || activeGame.moveMode === 'nmpz') return;
-      const r = activeGame.currentRound;
-      if (r.engine === 'gsv' && gsvPanorama) {
+      if (activeGame.currentRound.engine === 'gsv' && gsvPanorama) {
         const nz = Math.max(0, Math.min(4, (gsvPanorama.getZoom() || 1) + delta));
-        gsvPanorama.setZoom(nz);
-        showZoomPill(1 + nz * 0.8);
-      } else if (r.engine === 'mly' && mlyViewer) {
-        mlyViewer.getZoom().then(z => { const nz = Math.max(0, Math.min(3, z + delta)); mlyViewer.setZoom(nz); showZoomPill(1 + nz); });
+        gsvPanorama.setZoom(nz); showZoomPill(1 + nz * 0.8);
       } else {
-        demoZoom = Math.max(1.0, Math.min(4.5, demoZoom + delta));
-        applyDemoTransform(true);
+        demoZoom = Math.max(1.0, Math.min(4.0, demoZoom + delta)); applyDemoTransform(true);
       }
     };
-
     window.resetZoom = () => {
       if (!activeGame || activeGame.moveMode === 'nmpz') return;
       SFX.click();
-      const r = activeGame.currentRound;
-      if (r.engine === 'gsv' && gsvPanorama) { gsvPanorama.setZoom(1); showZoomPill(1.0); }
-      else if (r.engine === 'mly' && mlyViewer) { mlyViewer.setZoom(0); showZoomPill(1.0); }
+      if (activeGame.currentRound.engine === 'gsv' && gsvPanorama) { gsvPanorama.setZoom(1); showZoomPill(1.0); }
       else { demoZoom = 1.0; demoPanX = 0; demoPanY = 0; applyDemoTransform(true); }
     };
-
     window.resetToStart = () => {
       if (!activeGame) return;
       SFX.click();
       const r = activeGame.currentRound;
       if (r.engine === 'gsv' && gsvPanorama && r.initialPanoId) { gsvPanorama.setPano(r.initialPanoId); gsvPanorama.setZoom(1); }
-      else if (r.engine === 'mly' && mlyViewer && r.imageId) mlyViewer.moveTo(r.imageId);
-      else { demoPanX = 0; demoPanY = 0; demoZoom = 1.0; applyDemoTransform(false); }
     };
 
-    // ==================== BRÚJULA ====================
     function initCompass() {
       const strip = document.getElementById('compass-strip');
       const dirs = ['N','NE','E','SE','S','SO','O','NO'];
       let html = '';
       for (let i = 0; i < 3; i++) dirs.forEach(d => { html += `<span class="compass-tick ${d === 'N' ? 'north' : ''}">${d}</span>`; });
-      strip.innerHTML = html;
-      updateCompass(0);
+      strip.innerHTML = html; updateCompass(0);
     }
     function updateCompass(deg) {
       const norm = ((deg % 360) + 360) % 360;
@@ -2266,63 +2172,61 @@
     window.faceNorth = () => {
       if (!activeGame || activeGame.moveMode === 'nmpz') return;
       SFX.click();
-      const r = activeGame.currentRound;
-      if (r.engine === 'gsv' && gsvPanorama) gsvPanorama.setPov({ heading: 0, pitch: 0 });
-      else { demoPanX = 0; applyDemoTransform(false); }
+      if (activeGame.currentRound.engine === 'gsv' && gsvPanorama) gsvPanorama.setPov({ heading: 0, pitch: 0 });
     };
 
-    // ==================== MAPA LEAFLET DESPLEGABLE ====================
+    // ==================== MAPA LEAFLET ====================
     function initGuessMapSafe() {
-      try {
-        if (typeof L === 'undefined') return;
-        if (guessMap) { guessMap.remove(); guessMap = null; }
-        guessMap = L.map('guess-map', { zoomControl: true, attributionControl: false, touchZoom: true, tap: true }).setView([20, 0], 2);
-        setMapLayer('osm');
-        guessMap.on('click', (e) => {
-          SFX.pin();
-          guessCoords = { lat: e.latlng.lat, lng: e.latlng.lng };
-          if (guessMarker) guessMarker.setLatLng([guessCoords.lat, guessCoords.lng]);
-          else guessMarker = L.marker([guessCoords.lat, guessCoords.lng]).addTo(guessMap);
-          updateOpenMapBtn();
-          const btn = document.getElementById('confirm-guess-btn');
-          btn.disabled = false;
-          btn.textContent = 'CONFIRMAR UBICACIÓN (ESPACIO)';
-        });
-      } catch (e) {}
+      if (typeof L === 'undefined') return;
+      if (guessMap) { guessMap.remove(); guessMap = null; }
+      guessMap = L.map('guess-map', { zoomControl: true, attributionControl: false, touchZoom: true, tap: true }).setView([20, 0], 2);
+      setMapLayer('osm');
+      guessMap.on('click', (e) => {
+        SFX.pin();
+        guessCoords = { lat: e.latlng.lat, lng: e.latlng.lng };
+        if (guessMarker) guessMarker.setLatLng([guessCoords.lat, guessCoords.lng]);
+        else guessMarker = L.marker([guessCoords.lat, guessCoords.lng]).addTo(guessMap);
+        updateOpenMapBtn();
+        const btn = document.getElementById('confirm-guess-btn');
+        btn.disabled = false;
+        btn.textContent = 'CONFIRMAR UBICACIÓN (ESPACIO)';
+      });
     }
-
     window.setMapLayer = (key) => {
       if (!guessMap || typeof L === 'undefined') return;
       if (currentTileLayer) guessMap.removeLayer(currentTileLayer);
       currentTileLayer = L.tileLayer(TILE_LAYERS[key] || TILE_LAYERS.osm, { maxZoom: 19 }).addTo(guessMap);
       ['osm', 'sat', 'dark'].forEach(k => document.getElementById(`layer-${k}`).classList.toggle('active', k === key));
     };
-
     window.openMapDrawer = () => {
-      SFX.click();
-      mapDrawerOpen = true;
+      SFX.click(); mapDrawerOpen = true;
       document.getElementById('map-drawer-overlay').classList.remove('hidden');
-      if (guessMap) { guessMap.invalidateSize(); setTimeout(() => guessMap && guessMap.invalidateSize(), 250); }
+      if (guessMap) { guessMap.invalidateSize(); setTimeout(() => guessMap && guessMap.invalidateSize(), 200); }
     };
     window.closeMapDrawer = () => {
       if (!mapDrawerOpen) return;
-      SFX.click();
-      mapDrawerOpen = false;
+      SFX.click(); mapDrawerOpen = false;
       document.getElementById('map-drawer-overlay').classList.add('hidden');
     };
     function updateOpenMapBtn() {
       const btn = document.getElementById('open-map-btn');
-      if (guessCoords) {
-        btn.classList.add('has-pin');
-        btn.textContent = '📍 Chincheta puesta — Ver Mapa';
-      } else {
-        btn.classList.remove('has-pin');
-        btn.textContent = '🗺️ Abrir Mapa';
-      }
+      if (guessCoords) { btn.classList.add('has-pin'); btn.textContent = '📍 Chincheta puesta — Ver Mapa'; }
+      else { btn.classList.remove('has-pin'); btn.textContent = '🗺️ Abrir Mapa'; }
     }
 
-    // ==================== RESULTADOS Y RESUMEN ====================
-    window.submitGuess = (isTimeout = false) => {
+    // ==================== RESULTADOS, STREAK Y GUARDADO OFICIAL ====================
+    async function checkCountryMatch(guess, actualCountry, distKm) {
+      if (!guess) return false;
+      try {
+        const res = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${guess.lat}&lon=${guess.lng}&zoom=3`);
+        const data = await res.json();
+        const cc = (data?.address?.country_code || '').toUpperCase();
+        if (cc) return cc === actualCountry.toUpperCase();
+      } catch (e) {}
+      return distKm < 380;
+    }
+
+    window.submitGuess = async (isTimeout = false) => {
       if (!activeGame || (!guessCoords && !isTimeout)) return;
       clearInterval(roundTimerId);
       closeMapDrawer();
@@ -2341,6 +2245,18 @@
       activeGame.totalScore += pts;
       activeGame.history.push({ name: r.name, actual: [r.actualLat, r.actualLng], guess: guessCoords ? [guessCoords.lat, guessCoords.lng] : null, distKm, pts });
 
+      // Si es Reto Diario Oficial, guardar avance de la ronda terminada (evita recargar para repetir)
+      if (activeGame.isOfficial) {
+        try {
+          localStorage.setItem(getOfficialProgKey(), JSON.stringify({
+            date: getTodayUTC(),
+            roundIdx: activeGame.roundIdx + 1,
+            totalScore: activeGame.totalScore,
+            history: activeGame.history
+          }));
+        } catch (e) {}
+      }
+
       let extra = '';
       if (activeGame.type === 'duel') {
         const mult = activeGame.roundIdx >= 4 ? (activeGame.roundIdx - 2) : 1;
@@ -2350,7 +2266,8 @@
         else { activeGame.playerHp = Math.max(0, activeGame.playerHp - diff); SFX.hit(); extra = `${activeGame.botName}: ${botPts} pts · Pierdes ${diff} HP (x${mult})`; }
         updateDuelHud();
       } else if (activeGame.type === 'streak') {
-        if (distKm < 380) { activeGame.streak++; extra = `🔥 ¡País acertado! Racha: ${activeGame.streak}`; }
+        const ok = await checkCountryMatch(guessCoords, r.country, distKm);
+        if (ok) { activeGame.streak++; extra = `🔥 ¡País acertado! Racha: ${activeGame.streak}`; }
         else { activeGame.streakOver = true; extra = `❌ Fin de la racha en ${activeGame.streak} aciertos.`; }
       } else if (activeGame.type === 'survival') {
         activeGame.kmLeft = Math.max(0, activeGame.kmLeft - distKm);
@@ -2390,19 +2307,17 @@
     }
 
     function renderResultMap(r, guess) {
-      try {
-        if (typeof L === 'undefined') return;
-        if (resultMap) { resultMap.remove(); resultMap = null; }
-        resultMap = L.map('result-map', { attributionControl: false });
-        L.tileLayer(TILE_LAYERS.osm, { maxZoom: 19 }).addTo(resultMap);
-        L.circleMarker([r.actualLat, r.actualLng], { radius: 9, color: '#fff', weight: 2, fillColor: '#10B981', fillOpacity: 1 }).addTo(resultMap);
-        if (guess) {
-          L.marker([guess.lat, guess.lng]).addTo(resultMap);
-          L.polyline([[guess.lat, guess.lng], [r.actualLat, r.actualLng]], { color: '#F59E0B', weight: 3, dashArray: '6, 8' }).addTo(resultMap);
-          resultMap.fitBounds([[guess.lat, guess.lng], [r.actualLat, r.actualLng]], { padding: [45, 45] });
-        } else resultMap.setView([r.actualLat, r.actualLng], 5);
-        setTimeout(() => resultMap && resultMap.invalidateSize(), 150);
-      } catch (e) {}
+      if (typeof L === 'undefined') return;
+      if (resultMap) { resultMap.remove(); resultMap = null; }
+      resultMap = L.map('result-map', { attributionControl: false });
+      L.tileLayer(TILE_LAYERS.osm, { maxZoom: 19 }).addTo(resultMap);
+      L.circleMarker([r.actualLat, r.actualLng], { radius: 9, color: '#fff', weight: 2, fillColor: '#10B981', fillOpacity: 1 }).addTo(resultMap);
+      if (guess) {
+        L.marker([guess.lat, guess.lng]).addTo(resultMap);
+        L.polyline([[guess.lat, guess.lng], [r.actualLat, r.actualLng]], { color: '#F59E0B', weight: 3, dashArray: '6, 8' }).addTo(resultMap);
+        resultMap.fitBounds([[guess.lat, guess.lng], [r.actualLat, r.actualLng]], { padding: [45, 45] });
+      } else resultMap.setView([r.actualLat, r.actualLng], 5);
+      setTimeout(() => resultMap && resultMap.invalidateSize(), 150);
     }
 
     window.nextRound = () => {
@@ -2416,39 +2331,87 @@
       loadRound();
     };
 
-    function showFinalSummary() {
-      document.getElementById('final-summary-overlay').classList.remove('hidden');
-      userProfile.games++;
-      userProfile.xp += Math.round(activeGame.totalScore / 15);
-      userProfile.elo += activeGame.totalScore >= 15000 ? 25 : -10;
-      if (activeGame.totalScore > userProfile.bestScore) userProfile.bestScore = activeGame.totalScore;
-      if (!userProfile.achievements.includes('first')) userProfile.achievements.push('first');
-      if (activeGame.totalScore >= 18000 && !userProfile.achievements.includes('score18k')) userProfile.achievements.push('score18k');
-      if (activeGame.history.some(h => h.pts === 5000) && !userProfile.achievements.includes('perfect')) userProfile.achievements.push('perfect');
+    function buildEmojiBar(history) {
+      return history.map(h => h.pts >= 4500 ? '🟩' : (h.pts >= 3000 ? '🟨' : (h.pts >= 1500 ? '🟧' : '🟥'))).join('');
+    }
 
-      if (activeGame.type === 'daily' && userProfile.lastDailyUTC !== getTodayUTC()) {
-        userProfile.lastDailyUTC = getTodayUTC();
-        userProfile.dailyStreak++;
-        dailyScores.push({ name: userProfile.name, score: activeGame.totalScore });
+    async function showFinalSummary() {
+      document.getElementById('final-summary-overlay').classList.remove('hidden');
+
+      userProfile.games = (userProfile.games || 0) + 1;
+      userProfile.xp = (userProfile.xp || 0) + Math.round(activeGame.totalScore / 15);
+      if (activeGame.history.length === 5 && activeGame.totalScore > (userProfile.bestScore || 0)) userProfile.bestScore = activeGame.totalScore;
+      const ach = new Set(userProfile.achievements || []);
+      ach.add('first');
+      if (activeGame.history.length === 5 && activeGame.totalScore >= 20000) ach.add('score20k');
+      if (activeGame.history.some(h => h.pts === 5000)) ach.add('perfect');
+
+      const badge = document.getElementById('summary-badge');
+      const saveStatus = document.getElementById('summary-save-status');
+      const groupsBtn = document.getElementById('summary-groups-btn');
+
+      if (activeGame.isOfficial && db && currentUser) {
+        badge.className = 'pill pill-official';
+        badge.textContent = '🏆 RESULTADO OFICIAL DEL DÍA';
+        groupsBtn.classList.remove('hidden');
+        clearOfficialProgress();
+        ach.add('daily1');
+
+        const today = getTodayUTC();
+        const avgDistKm = activeGame.history.reduce((acc, h) => acc + (h.distKm || 0), 0) / Math.max(1, activeGame.history.length);
+        const payload = {
+          uid: currentUser.uid,
+          name: userProfile.name,
+          photo: userProfile.photo || '',
+          score: activeGame.totalScore,
+          avgDistKm: Math.round(avgDistKm * 10) / 10,
+          emojiBar: buildEmojiBar(activeGame.history),
+          date: today,
+          createdAt: Date.now()
+        };
+
+        saveStatus.textContent = 'Guardando puntuación oficial en tus clasificaciones...';
+        try {
+          await setDoc(doc(db, 'daily', today, 'scores', currentUser.uid), payload);
+          todayOfficialScore = payload;
+          for (const code of (userProfile.groups || [])) {
+            try { await setDoc(doc(db, 'groups', code, 'scores', `${today}_${currentUser.uid}`), payload); } catch (e) {}
+          }
+          userProfile.dailyCount = (userProfile.dailyCount || 0) + 1;
+          userProfile.dailyStreak = (userProfile.lastDailyUTC === getYesterdayUTC()) ? (userProfile.dailyStreak || 0) + 1 : 1;
+          userProfile.lastDailyUTC = today;
+          saveStatus.innerHTML = '<span class="text-emerald">✅ Puntuación guardada en el Reto Diario y en todos tus grupos.</span>';
+        } catch (e) {
+          saveStatus.innerHTML = '<span class="text-amber">ℹ️ Ya constaba un intento oficial hoy; esta partida no sobrescribe la clasificación.</span>';
+        }
+      } else {
+        badge.className = 'pill pill-free';
+        badge.textContent = activeGame.type === 'daily' ? '🔄 Práctica · No puntúa en ranking' : '🎮 Modo Libre · No afecta a clasificaciones';
+        groupsBtn.classList.add('hidden');
+        saveStatus.textContent = 'Partida libre completada.';
       }
-      if (activeGame.type === 'group') {
-        const g = groupsData.find(x => x.code === activeGame.groupCode);
-        if (g) g.scores.push({ name: userProfile.name, score: activeGame.totalScore });
-      }
+
+      userProfile.achievements = [...ach];
+      await saveUserToFirestore();
 
       document.getElementById('summary-title').textContent = activeGame.type === 'duel'
         ? (activeGame.playerHp > activeGame.botHp ? '🏆 ¡Victoria en el Duelo!' : '💀 Derrota en el Duelo')
-        : `🏁 ${activeGame.mapName}`;
-      document.getElementById('summary-total').textContent = `${activeGame.totalScore.toLocaleString()} / ${(activeGame.history.length * 5000).toLocaleString()}`;
+        : (activeGame.type === 'passplay'
+          ? `🏆 Ganador: ${[...activeGame.players].sort((a,b) => b.score - a.score)[0].name}`
+          : `🏁 ${activeGame.mapName}`);
+
+      document.getElementById('summary-total').textContent = activeGame.type === 'streak'
+        ? `🔥 Racha: ${activeGame.streak}`
+        : `${activeGame.totalScore.toLocaleString()} / ${(activeGame.history.length * 5000).toLocaleString()}`;
+
       document.getElementById('summary-rounds-list').innerHTML = activeGame.history.map((h, i) => `
         <div class="list-item">
-          <div><strong>R${i + 1} · ${h.name}</strong><div class="muted" style="font-size:12px;">${h.guess ? formatDist(h.distKm) : 'Sin respuesta'}</div></div>
-          <div class="mono text-emerald">${h.pts.toLocaleString()} pts</div>
+          <div><strong>R${i + 1} · ${esc(h.name)}</strong><div class="muted" style="font-size:12px;">${h.guess ? formatDist(h.distKm) : 'Sin respuesta'}</div></div>
+          <div class="mono text-emerald" style="font-weight:800;">${h.pts.toLocaleString()} pts</div>
         </div>
       `).join('');
 
-      try {
-        if (typeof L === 'undefined') return;
+      if (typeof L !== 'undefined') {
         if (summaryMap) { summaryMap.remove(); summaryMap = null; }
         summaryMap = L.map('summary-map', { attributionControl: false }).setView([20, 0], 2);
         L.tileLayer(TILE_LAYERS.osm, { maxZoom: 19 }).addTo(summaryMap);
@@ -2464,20 +2427,32 @@
         });
         if (ptsAll.length) summaryMap.fitBounds(ptsAll, { padding: [35, 35] });
         setTimeout(() => summaryMap && summaryMap.invalidateSize(), 150);
-      } catch (e) {}
+      }
+    }
+
+    function copyTextSafe(text, toastMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => showToast(toastMsg)).catch(() => fallbackCopy(text, toastMsg));
+      } else fallbackCopy(text, toastMsg);
+    }
+    function fallbackCopy(text, toastMsg) {
+      const ta = document.createElement('textarea');
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); showToast(toastMsg); } catch (e) {}
+      ta.remove();
     }
 
     window.shareResult = () => {
       if (!activeGame) return;
-      const ta = document.createElement('textarea');
-      ta.value = `🌍 GeoStreet Pro (${activeGame.mapName}): ${activeGame.totalScore.toLocaleString()} pts en ${activeGame.history.length} rondas!`;
-      document.body.appendChild(ta);
-      ta.select();
-      try { document.execCommand('copy'); showToast('Resultado copiado al portapapeles'); } catch (e) {}
-      ta.remove();
+      const squares = activeGame.history.map(h => `${h.pts >= 4500 ? '🟩' : (h.pts >= 3000 ? '🟨' : (h.pts >= 1500 ? '🟧' : '🟥'))} ${h.pts.toLocaleString()}`).join(' · ');
+      const header = activeGame.isOfficial
+        ? `🌍 GeoStreet · Reto Diario ${formatDateEs(getTodayUTC())}`
+        : `🌍 GeoStreet (${activeGame.mapName})`;
+      const txt = `${header}\n🏆 ${activeGame.totalScore.toLocaleString()} / ${(activeGame.history.length * 5000).toLocaleString()} pts\n${squares}\n🔗 ${window.location.origin}${window.location.pathname}`;
+      copyTextSafe(txt, 'Resumen copiado listo para pegar en WhatsApp');
     };
 
-    // ==================== ATAJOS DE TECLADO ====================
+    // ==================== ATAJOS ====================
     window.addEventListener('keydown', (e) => {
       if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
       if (!activeGame) return;
@@ -2494,9 +2469,10 @@
     });
 
     // ==================== ARRANQUE ====================
-    applyEngineConfigVisibility();
-    renderMapsGrid();
     updateEngineBadge();
+    renderMapsGrid();
+    updateAuthUI();
+    updateDailyButtonsUI();
     renderProfile();
   </script>
 </body>
